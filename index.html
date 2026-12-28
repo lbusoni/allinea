@@ -1,0 +1,1703 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Allinea</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#10282b">
+<meta name="apple-mobile-web-app-title" content="Allinea">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Barlow:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#10282b;--panel:#17363a;--line:#2d5155;--ink:#f3efe4;--dim:#b3c4c1;--hot:#ff7043;--moon:#efe6c8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:34px}h2{font-size:23px}p{margin:0}
+a{color:var(--moon)}
+input,select,button{font:inherit;color:var(--ink);background:#0b1f22;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:6px 10px;width:100%}
+button{cursor:pointer;width:auto}button:hover{border-color:var(--moon)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button.go{background:var(--hot);border-color:var(--hot);color:#1d0d06;font-weight:600}
+button:disabled{opacity:.55;cursor:default}
+input[type=range]{padding:0;accent-color:var(--hot)}
+label{display:grid;gap:3px;font-size:14px;color:var(--dim)}
+header{padding:16px 20px;display:grid;gap:10px}
+#ask{display:flex;gap:8px;flex-wrap:wrap}#ask input{flex:1 1 280px;font-size:18px}
+#chips{display:flex;gap:8px;flex-wrap:wrap}#chips button{font-size:14px;min-height:36px;padding:3px 12px;border-radius:18px;color:var(--dim)}
+#found{display:grid;gap:6px}#found:empty,#found2:empty{display:none!important}#found button,#found2 button{text-align:left}
+#subjects{display:grid;gap:6px}#subjects>div{display:flex;gap:6px}#subjects .pick{flex:1;text-align:left}#subjects .pick[aria-pressed=true]{border-color:var(--hot);background:#10282b}
+#sim{cursor:grab;touch-action:pan-y}#fov{color:var(--dim)}#views{display:grid;gap:4px}#views b{font-weight:600}
+#blocked{background:var(--hot);color:#1d0d06;padding:12px 16px;border-radius:8px;font-size:18px}
+#msg{min-height:1.45em;color:var(--moon)}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;padding:0 20px 28px}
+section{display:grid;gap:12px;align-content:start}
+#map{height:min(58vh,540px);min-height:340px;border-radius:8px;background:#0b1f22}
+#sim{width:100%;display:block;border-radius:8px;background:#000}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:10px;align-items:end}
+details{background:var(--panel);border-radius:8px;padding:10px 14px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+details[open] summary{margin-bottom:10px}
+dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 18px}
+dt{font-size:14px;color:var(--dim)}dd{margin:0;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row a,.row button{border:1px solid var(--line);border-radius:6px;min-height:44px;padding:9px 14px;text-decoration:none;color:var(--ink)}
+#warn{color:#ffc3ad}
+#warn:empty{display:none}
+#list{display:grid;grid-auto-rows:max-content;gap:6px;max-height:430px;overflow-y:auto}
+#list button{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) 64px;gap:10px;text-align:left;width:100%;align-items:center;font-variant-numeric:tabular-nums}
+#list button[aria-pressed=true]{background:var(--panel);border-color:var(--hot)}
+#list small{display:block;color:var(--dim);font-size:13px}
+.bar{height:8px;background:#0a1719;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--hot)}
+.leaflet-container{font:14px Barlow,sans-serif}
+.pin{width:26px;height:26px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #10282b;font:600 13px/20px Barlow,sans-serif;text-align:center;color:#fff}
+.pin.t{background:#c23a12}.pin.c{background:#0b5e68}
+#how p{margin-bottom:9px;max-width:72ch}
+[hidden]{display:none!important}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding-inline:16px}header{padding-inline:16px}#simbox{order:-1}
+#list button{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 44px}#list .hide{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Allinea</h1>
+  <form id="ask">
+    <input id="q" aria-label="Cosa vuoi fotografare" placeholder="Es. cupolone al tramonto, Monviso al sorgere della luna" value="cupolone al tramonto">
+    <button class="go" id="go">Cerca allineamenti</button>
+  </form>
+  <div id="chips"></div>
+  <div><button type="button" id="check" style="font-size:14px;min-height:36px">Prova con una foto vera: Superga, Monviso e Luna, 15 dicembre 2023</button></div>
+  <div id="found"></div>
+  <p id="blocked" hidden><b>Questa anteprima blocca Internet.</b> Mappa, ricerca e quote del terreno non possono caricarsi qui: scarica <b>allinea.html</b> e aprilo con Chrome, Safari o Firefox.</p>
+  <p id="msg" role="status">Caricamento…</p>
+</header>
+
+<main>
+  <section>
+    <div id="map" role="application" aria-label="Mappa"></div>
+    <button type="button" id="here" hidden>Metti F dove sono ora (GPS)</button>
+    <label>Clic sulla mappa
+      <select id="click"><option value="">non fa nulla</option><option value="t">sposta il soggetto scelto</option><option value="c">sposta la fotocamera (F)</option><option value="a">aggiunge un soggetto</option></select>
+    </label>
+    <div id="panels" style="display:grid;gap:12px">
+    <details open><summary>Cosa cerco</summary>
+      <div class="grid">
+        <label>Calcolo<select id="mode"><option value="spot">Trova il posto</option><option value="date">Fotocamera fissa</option></select></label>
+        <label>Astro<select id="body"><option value="Sun">Sole</option><option value="Moon">Luna</option><option value="None">Nessuno</option></select></label>
+        <label id="levent">Momento<select id="event"><option value="rise">Al sorgere</option><option value="set">Al tramonto</option><option value="any">Entrambi</option></select></label>
+        <label><span id="startlabel">Dal giorno</span><input id="start" type="date"></label>
+        <label id="lhour">Ora dello scatto<input id="hour" type="time" value="12:00"></label>
+        <label id="ldays">Per quanti giorni<input id="days" type="number" min="1" max="730" value="30"></label>
+        <label id="lalign">Posizione dell'astro<select id="align"><option value="auto">Scegli la migliore</option><option value="behind">Dietro il corpo</option><option value="tip">Centrato sulla cima</option><option value="rest">Appoggiato sulla cima</option></select></label>
+        <label id="lratio">Soggetto / astro (1 = uguali)<input id="ratio" type="number" min="0.1" max="40" step="0.1" value="1"></label>
+        <label id="lkm">Distanza preferita (km)<input id="km" type="number" min="0.3" max="60" step="0.5" value="10"></label>
+        <label id="ltol">Tolleranza (gradi)<input id="tol" type="number" min="0.05" max="15" step="0.05" value="0.5"></label>
+        <label id="lillum">Luna illuminata almeno (%)<input id="illum" type="number" min="0" max="100" value="0"></label>
+        <label id="llight">Luce del cielo<select id="light"><option value="">Qualsiasi</option><option value="dusk">Crepuscolo o sole basso</option><option value="night">Notte</option></select></label>
+        <label id="llift">Cima dello sfondo sopra quella davanti (gradi)<input id="lift" type="number" min="-20" max="20" step="0.1" value="0.5"></label>
+        <label id="ldmax">Distanza massima dal soggetto davanti (km)<input id="dmax" type="number" min="0.2" max="50" step="0.5" value="10"></label>
+        <label>Edifici senza altezza: assumi (m)<input id="clutter" type="number" min="0" max="60" value="10"></label>
+      </div>
+    </details>
+    <details open><summary>Soggetti e misure</summary>
+      <div id="subjects"></div>
+      <div class="row" style="margin:10px 0">
+        <input id="addq" aria-label="Aggiungi un soggetto per nome" placeholder="Aggiungi per nome: es. Monte Morello" style="flex:1 1 190px">
+        <button type="button" id="addname">Aggiungi</button><button type="button" id="addmap">Aggiungi dalla mappa</button>
+      </div>
+      <div id="found2" style="display:grid;gap:6px;margin-bottom:10px"></div>
+      <div class="grid">
+        <label>Nome<input id="name"></label>
+        <label>Tipo<select id="kind"><option value="dome">Cupola</option><option value="tower">Torre</option><option value="spire">Guglia</option><option value="block">Edificio</option><option value="town">Paese</option><option value="peak">Vetta</option><option value="dir">Direzione (fiume, strada)</option></select></label>
+        <label>Latitudine<input id="lat" type="number" step="0.00001"></label>
+        <label>Longitudine<input id="lon" type="number" step="0.00001"></label>
+        <label id="lground"><span>Quota della base (m slm)</span><input id="ground" type="number" step="1"></label>
+        <label class="dim">Larghezza (m)<input id="width" type="number" min="1" step="0.1"></label>
+        <label class="dim">Inizio del corpo, dal suolo (m)<input id="base" type="number" min="0" step="0.5"></label>
+        <label class="dim">Cima, dal suolo (m)<input id="top" type="number" min="1" step="0.5"></label>
+        <label class="dim">Confronta l'astro con<select id="sizeby"><option value="w">la larghezza</option><option value="h">l'altezza del corpo</option></select></label>
+      </div>
+      <p id="note" style="margin-top:10px;color:var(--dim)"></p>
+    </details>
+    <p style="font-size:14px;color:var(--dim)">La frase in alto compila questi campi. Se ne cambi uno a mano, il calcolo riparte da solo.</p>
+    </div>
+  </section>
+
+  <section id="simbox">
+    <h2 id="stitle">Inquadratura simulata</h2>
+    <canvas id="sim" width="1200" height="800" aria-label="Simulazione dell'inquadratura"></canvas>
+    <label><span id="tlabel">Ora</span><input id="scrub" type="range" min="-1800" max="1800" step="10" value="0"></label>
+    <div class="grid">
+      <label>Focale reale (mm)<input id="focal" type="number" min="10" max="2000" value="600"></label>
+      <label>Sensore<select id="sensor"><option value="35.9">Pieno formato</option><option value="23.5">DX / APS-C</option><option value="17.3">Micro 4/3</option></select></label>
+      <label>Orientamento<select id="orient"><option value="l">Orizzontale</option><option value="p">Verticale</option></select></label>
+    </div>
+    <div class="row" style="justify-content:space-between"><p id="fov"></p>
+      <span class="row" style="gap:12px"><label style="display:flex;align-items:center;gap:8px"><input id="names" type="checkbox" checked style="width:22px;min-height:22px;accent-color:var(--hot)">Nomi</label><label style="display:flex;align-items:center;gap:8px"><input id="houses" type="checkbox" checked style="width:22px;min-height:22px;accent-color:var(--hot)">Edifici</label><label style="display:flex;align-items:center;gap:8px"><input id="paths" type="checkbox" checked style="width:22px;min-height:22px;accent-color:var(--hot)">Traiettorie</label><button type="button" id="recenter">Ricentra</button></span></div>
+    <p id="warn"></p>
+    <dl id="facts"></dl>
+    <div id="views"></div>
+    <p id="pass"></p>
+    <p id="stock" style="color:var(--dim)"></p>
+    <h2>Profilo del terreno lungo la linea di tiro</h2>
+    <canvas id="prof" width="1200" height="400" style="width:100%;display:block;border-radius:8px" aria-label="Profilo del terreno dalla fotocamera al soggetto e oltre"></canvas>
+    <div class="row" id="links"></div>
+    <div class="row" id="listhead" style="justify-content:space-between"><h2 id="listtitle">Occasioni</h2>
+      <select id="sort" aria-label="Ordina" style="width:auto"><option value="score">Migliori prima</option><option value="date">Per data</option></select></div>
+    <div id="list"></div>
+    <details id="how"><summary>Come calcola, e quanto fidarsi</summary>
+      <p><b>Dimensioni.</b> Un soggetto largo W appare grande come l'astro alla distanza D = W / δ, con δ diametro angolare in radianti (circa 1/108 per Sole e Luna).</p>
+      <p><b>Posto e ora.</b> Per ogni distanza D cerca l'istante in cui l'altezza apparente dell'astro coincide con quella del punto scelto sul soggetto: atan[(h_sogg − h_foto − (1−k)·D²/2R) / D], con k = 0,13 per la rifrazione terrestre. L'azimut dell'astro fissa la direzione da cui scattare.</p>
+      <p><b>Due soggetti.</b> Senza astro, «Trova il posto» cerca lungo la retta che passa per i primi due: la fotocamera sta dalla parte di quello davanti. Avvicinandosi, il soggetto davanti cresce e lo sfondo resta quasi uguale, quindi la distanza decide quanto lo sfondo spunta sopra.</p>
+      <p><b>Terreno.</b> Le quote (Mapterhorn, dati aperti) servono per l'altezza della fotocamera, per gli ostacoli davanti e per le colline dietro fino a 60 km.</p>
+      <p><b>Punteggio.</b> exp[−(ln(D/D_voluta)/0,8)²] × min(1, disco visibile / 0,4) × frazione di soggetto visibile × (0,1 + 0,9 × parte del soggetto che stacca dalle colline). Una Luna sottile o in pieno giorno vale meno. Con la fotocamera fissa conta lo scarto x dal punto scelto, non la distanza: 1/(1 + (x/0,5°)²), con 2° al posto di 0,5° per le direzioni. La tolleranza stabilisce solo che cosa entra nell’elenco. È un criterio di ordinamento, non una probabilità di riuscita.</p>
+      <p><b>Edifici.</b> Pianta e altezza vengono da OpenStreetMap (riquadri OpenFreeMap), entro 8 km dalla fotocamera. Molti non hanno un'altezza registrata: a quelli si dà il valore scelto in «Edifici senza altezza», e la pagina lo segnala. Con sole o luna, la ricerca percorre i posti possibili ogni 10 m circa e scarta quelli chiusi dagli edifici, per le 30 occasioni migliori. Si controlla la linea verso il centro del soggetto.</p>
+      <p><b>Limiti.</b> Alberi, cantieri, tetti a falda e facciate non sono nel modello. Dove gli edifici non si caricano, si usa un ostacolo uniforme della stessa altezza presunta. Le quote possono sbagliare di diversi metri. Sotto 2° la rifrazione reale varia di circa 0,1–0,3°, cioè 1–2 minuti. Meteo, accessi e proprietà private non sono considerati: controlla con Street View e sul posto.</p>
+      <p><b>Sicurezza.</b> Non guardare mai il Sole attraverso un mirino ottico. Con il mirino elettronico non lasciare il teleobiettivo puntato a lungo sul Sole.</p>
+    </details>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
+
+<script id="core">
+/* =====================================================================
+ * CORE: geodesy, terrain, ephemerides, solvers. No DOM access in here.
+ * Angles are in degrees and lengths in metres unless stated otherwise.
+ * ===================================================================== */
+const DEG = Math.PI / 180;
+const EARTH_R = 6371000;          // mean Earth radius
+const K_REFRACTION = 0.13;        // terrestrial refraction coefficient
+const EYE = 1.6;                  // camera height above ground
+const TILE = 512;                 // elevation tile side, pixels
+const FAR = 60000;                // terrain is checked up to this distance
+const BODY_RADIUS_KM = { Sun: 695700, Moon: 1737.4 };
+const KM_PER_AU = 149597870.7;
+const MIN = 60000;                // one minute in ms
+
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+/** Wrap an angle difference to (-180, 180]. */
+const wrap = a => ((a % 360) + 540) % 360 - 180;
+
+/** WGS84 meridian (M) and prime vertical (N) radii of curvature. */
+function radii(lat) {
+  const a = 6378137, e2 = 0.00669437999, w = 1 - e2 * Math.sin(lat * DEG) ** 2;
+  return { M: a * (1 - e2) / w ** 1.5, N: a / Math.sqrt(w) };
+}
+
+/** Distance and azimuth from p to q (mid-latitude formula, fine below ~100 km). */
+function inverse(p, q) {
+  const mid = (p.lat + q.lat) / 2, { M, N } = radii(mid), dLon = q.lon - p.lon;
+  const n = (q.lat - p.lat) * DEG * M, e = dLon * DEG * N * Math.cos(mid * DEG);
+  const azMid = Math.atan2(e, n) / DEG;
+  return { d: Math.hypot(n, e), az: (azMid - dLon * Math.sin(mid * DEG) / 2 + 360) % 360 };
+}
+
+/** Point at distance d from p along azimuth az. */
+function destination(p, az, d) {
+  let lat = p.lat, lon = p.lon;
+  for (let i = 0; i < 3; i++) {
+    const mid = (p.lat + lat) / 2, { M, N } = radii(mid);
+    const azMid = (az + (lon - p.lon) * Math.sin(mid * DEG) / 2) * DEG;
+    lat = p.lat + d * Math.cos(azMid) / M / DEG;
+    lon = p.lon + d * Math.sin(azMid) / (N * Math.cos(mid * DEG)) / DEG;
+  }
+  return { lat, lon };
+}
+
+/** Observer at distance d from target who sees the target at azimuth az. */
+function observerFor(target, az, d) {
+  let back = az + 180, p;
+  for (let i = 0; i < 3; i++) {
+    p = destination(target, back, d);
+    back += wrap(az - inverse(p, target).az);
+  }
+  return p;
+}
+
+/** Apparent elevation angle of a point at height hTo seen from hFrom. */
+function elevAngle(hFrom, hTo, d) {
+  return Math.atan2(hTo - hFrom - (1 - K_REFRACTION) * d * d / (2 * EARTH_R), d) / DEG;
+}
+
+/** Elevation model made of web-mercator tiles; the finest loaded tile wins. */
+class Terrain {
+  /** @param fetchTile async (z,x,y) => Float32Array(TILE * TILE) of metres */
+  constructor(fetchTile) { this.fetchTile = fetchTile; this.tiles = new Map(); this.zooms = []; this.failed = 0; this.wanted = 0; }
+  static xy(lat, lon, z) {
+    const n = 2 ** z, s = Math.sin(lat * DEG);
+    return [(lon + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n];
+  }
+  /** Load every tile of zoom z that touches the square of half-side r around c. */
+  async load(c, r, z) {
+    const dLat = r / 111000, dLon = dLat / Math.cos(c.lat * DEG);
+    const [x0, y0] = Terrain.xy(c.lat + dLat, c.lon - dLon, z), [x1, y1] = Terrain.xy(c.lat - dLat, c.lon + dLon, z);
+    if (!this.tiles.has(z)) { this.tiles.set(z, new Map()); this.zooms = [...this.tiles.keys()].sort((a, b) => b - a); }
+    const level = this.tiles.get(z), jobs = [];
+    for (let x = Math.floor(x0); x <= x1; x++) for (let y = Math.floor(y0); y <= y1; y++) {
+      const key = x * 65536 + y;
+      this.wanted++;
+      if (level.has(key)) continue;
+      jobs.push(this.fetchTile(z, x, y).then(t => level.set(key, t), () => { this.failed++; }));
+    }
+    await Promise.all(jobs);
+  }
+  /** Load what a search needs: camera within dMax of c, terrain up to `far`, detail at the subjects. */
+  async prepare(c, dMax, far = FAR, subjects = []) {
+    const size = z => 40075000 * Math.cos(c.lat * DEG) / 2 ** z;
+    let z = 12;                                             // 512 px at zoom 12 is about 14 m per pixel in Italy
+    while (z > 9 && (2 * dMax / size(z) + 1) ** 2 > 40) z--;
+    this.failed = 0; this.wanted = 0;
+    const jobs = [this.load(c, dMax, z), this.load(c, 20000, 10), this.load(c, FAR + 5000, 9)];
+    if (far > FAR) jobs.push(this.load(c, far + 5000, 8));
+    for (const s of subjects) jobs.push(this.load(s, 2500, 12));
+    await Promise.all(jobs);
+  }
+  /** Bilinear height in metres, or null where nothing is loaded. */
+  at(lat, lon) {
+    for (const z of this.zooms) {
+      const [X, Y] = Terrain.xy(lat, lon, z), x = Math.floor(X), y = Math.floor(Y);
+      const t = this.tiles.get(z).get(x * 65536 + y);
+      if (!t) continue;
+      const u = clamp((X - x) * TILE - 0.5, 0, TILE - 1.001), v = clamp((Y - y) * TILE - 0.5, 0, TILE - 1.001);
+      const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * TILE + i;
+      return (t[k] * (1 - a) + t[k + 1] * a) * (1 - b) + (t[k + TILE] * (1 - a) + t[k + TILE + 1] * a) * b;
+    }
+    return null;
+  }
+  /** Highest terrain point within r metres of p (used to snap to summits). */
+  summit(p, r) {
+    let best = { ...p, h: this.at(p.lat, p.lon) ?? -Infinity };
+    for (let d = 25; d <= r; d += 25) for (let a = 0; a < 360; a += 15) {
+      const q = destination(p, a, d), h = this.at(q.lat, q.lon);
+      if (h !== null && h > best.h) best = { ...q, h };
+    }
+    return best;
+  }
+}
+
+/** Minimal reader for Mapbox Vector Tiles: features of one layer as {props, rings}, tile units 0..1. */
+function readVectorLayer(bytes, wanted) {
+  const text = new TextDecoder();
+  /** Call on(field, value) for each protobuf field; length-delimited values are byte arrays. */
+  const scan = (buf, on) => {
+    const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    let i = 0;
+    const varint = () => { let v = 0, m = 1, b; do { b = buf[i++]; v += (b & 127) * m; m *= 128; } while (b & 128); return v; };
+    while (i < buf.length) {
+      const key = varint(), type = key & 7, field = key >> 3;
+      if (type === 0) on(field, varint());
+      else if (type === 1) { on(field, view.getFloat64(i, true)); i += 8; }
+      else if (type === 5) { on(field, view.getFloat32(i, true)); i += 4; }
+      else { const n = varint(); on(field, buf.subarray(i, i + n)); i += n; }
+    }
+  };
+  const packed = buf => { const out = []; let i = 0; while (i < buf.length) { let v = 0, m = 1, b; do { b = buf[i++]; v += (b & 127) * m; m *= 128; } while (b & 128); out.push(v); } return out; };
+  const out = [];
+  scan(bytes, (f, layer) => {
+    if (f !== 3) return;
+    let name = '', extent = 4096; const keys = [], values = [], features = [];
+    scan(layer, (g, v) => {
+      if (g === 1) name = text.decode(v); else if (g === 2) features.push(v); else if (g === 3) keys.push(text.decode(v)); else if (g === 5) extent = v;
+      else if (g === 4) scan(v, (k, x) => values.push(k === 1 ? text.decode(x) : k === 7 ? !!x : k === 6 ? (x % 2 ? -(x + 1) / 2 : x / 2) : x));
+    });
+    if (name !== wanted) return;
+    for (const feature of features) {
+      let tags = [], geometry = [], type = 0; const props = {}, rings = [];
+      scan(feature, (g, v) => { if (g === 2) tags = packed(v); else if (g === 3) type = v; else if (g === 4) geometry = packed(v); });
+      if (type !== 3) continue;
+      for (let i = 0; i < tags.length; i += 2) props[keys[tags[i]]] = values[tags[i + 1]];
+      let x = 0, y = 0, ring = null;
+      for (let i = 0; i < geometry.length;) {
+        const op = geometry[i] & 7, count = geometry[i++] >> 3;
+        if (op === 7) { if (ring) rings.push(ring); ring = null; continue; }
+        for (let k = 0; k < count; k++) {
+          const dx = geometry[i++], dy = geometry[i++];
+          x += dx % 2 ? -(dx + 1) / 2 : dx / 2; y += dy % 2 ? -(dy + 1) / 2 : dy / 2;
+          if (op === 1) ring = [];
+          ring.push([x / extent, y / extent]);
+        }
+      }
+      out.push({ props, rings });
+    }
+  });
+  return out;
+}
+
+const NO_HEIGHT = 5;              // OpenMapTiles writes exactly 5 m when a building has no height or levels
+const REACH = 8000;               // buildings farther than this from the camera are too low to matter
+
+/** Buildings from OpenStreetMap vector tiles (OpenMapTiles schema, zoom 14). */
+class Buildings {
+  /** @param fetchTile async (z,x,y) => Uint8Array */
+  constructor(fetchTile) { this.fetchTile = fetchTile; this.tiles = new Map(); this.cells = new Map(); }
+  static CELL = 0.0008;           // index cell side, degrees
+  static tileOf(p) { const [x, y] = Terrain.xy(p.lat, p.lon, 14); return Math.floor(x) * 65536 + Math.floor(y); }
+  /** Tiles crossed by the segment from p to q, only as far as REACH from p. */
+  static path(p, q) {
+    const d = inverse(p, q).d, u = Math.min(1, REACH / d), n = Math.ceil(d * u / 300) + 1, out = new Set();
+    for (let i = 0; i <= n; i++) { const v = u * i / n; out.add(Buildings.tileOf({ lat: p.lat + v * (q.lat - p.lat), lon: p.lon + v * (q.lon - p.lon) })); }
+    return out;
+  }
+  /** Load tiles by key, at most `limit` new ones. Failed tiles can be asked again. */
+  async load(keys, limit = 70) {
+    const jobs = [];
+    for (const key of keys) {
+      if (this.tiles.has(key)) { jobs.push(this.tiles.get(key).job); continue; }
+      if (limit-- <= 0) break;
+      const tile = { ok: false, list: [] }, x = Math.floor(key / 65536), y = key % 65536;
+      tile.job = this.fetchTile(14, x, y).then(bytes => { this.add(tile, x, y, bytes); tile.ok = true; }).catch(() => { this.tiles.delete(key); });
+      this.tiles.set(key, tile); jobs.push(tile.job);
+    }
+    await Promise.all(jobs);
+  }
+  add(tile, tx, ty, bytes) {
+    const n = 2 ** 14, C = Buildings.CELL;
+    for (const { props, rings } of readVectorLayer(bytes, 'building')) {
+      if (props.hide_3d) continue;
+      for (const ring of rings) {
+        // Exterior rings are clockwise on screen (y down): positive area. Holes are skipped.
+        let area = 0; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) area += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+        if (area <= 0 || ring.length < 3) continue;
+        const pts = ring.map(([u, v]) => ({ lon: (tx + u) / n * 360 - 180, lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * (ty + v) / n))) / DEG }));
+        const la = pts.map(q => q.lat), lo = pts.map(q => q.lon), b = {
+          pts, known: props.render_height !== NO_HEIGHT, height: props.render_height ?? NO_HEIGHT, min: props.render_min_height || 0,
+          s: Math.min(...la), n: Math.max(...la), w: Math.min(...lo), e: Math.max(...lo), ground: null
+        };
+        b.lat = (b.s + b.n) / 2; b.lon = (b.w + b.e) / 2;
+        tile.list.push(b);
+        for (let i = Math.floor(b.s / C); i <= b.n / C; i++) for (let j = Math.floor(b.w / C); j <= b.e / C; j++) {
+          const key = i * 1e6 + j; if (!this.cells.has(key)) this.cells.set(key, []); this.cells.get(key).push(b);
+        }
+      }
+    }
+  }
+  at(p) { return this.cells.get(Math.floor(p.lat / Buildings.CELL) * 1e6 + Math.floor(p.lon / Buildings.CELL)) || []; }
+  static contains(b, p) {
+    if (p.lat < b.s || p.lat > b.n || p.lon < b.w || p.lon > b.e) return false;
+    let inside = false; const q = b.pts;
+    for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i].lat > p.lat) !== (q[j].lat > p.lat) && p.lon < (q[j].lon - q[i].lon) * (p.lat - q[i].lat) / (q[j].lat - q[i].lat) + q[i].lon) inside = !inside;
+    return inside;
+  }
+  /** True when b is part of one of the subjects, which must not hide themselves. */
+  static ofSubject(b, subjects) {
+    return subjects.some(s => s.kind !== 'peak' && s.kind !== 'dir' && (Buildings.contains(b, s) || Math.hypot((b.lat - s.lat) * 111000, (b.lon - s.lon) * 111000 * Math.cos(s.lat * DEG)) < s.width * 0.75));
+  }
+  static groundOf(b, terrain) { return b.ground ??= terrain.at(b.lat, b.lon); }
+  inside(p) { return this.at(p).some(b => Buildings.contains(b, p)); }
+  /** Highest roof angle on the line of sight p -> q. Buildings without a height are given `assumed` metres.
+   *  covered is false when some tile on the way is missing. */
+  skyline(terrain, p, h, q, d, subjects, assumed) {
+    const best = { a: -90, d: null, known: true, covered: true, inside: false };
+    for (const key of Buildings.path(p, q)) if (!this.tiles.get(key)?.ok) best.covered = false;
+    if (!best.covered) return best;
+    const u1 = Math.min(1, REACH / d), n = Math.ceil(d * u1 / 25), dy = q.lat - p.lat, dx = q.lon - p.lon, done = new Set();
+    for (let i = 0; i <= n; i++) {
+      const u = u1 * i / n;
+      for (const b of this.at({ lat: p.lat + u * dy, lon: p.lon + u * dx })) {
+        if (done.has(b)) continue; done.add(b);
+        if (Buildings.ofSubject(b, subjects)) continue;
+        if (Buildings.contains(b, p)) { best.inside = true; best.a = 89; best.d = 1; return best; }
+        let near = Infinity;                               // first crossing with the outline, as a fraction of d
+        for (let k = 0, j = b.pts.length - 1; k < b.pts.length; j = k++) {
+          const A = b.pts[j], ex = b.pts[k].lon - A.lon, ey = b.pts[k].lat - A.lat, det = dx * ey - dy * ex;
+          if (!det) continue;
+          const ax = A.lon - p.lon, ay = A.lat - p.lat, t = (ax * ey - ay * ex) / det, v = (ax * dy - ay * dx) / det;
+          if (t > 0 && t < 1 && v >= 0 && v <= 1) near = Math.min(near, t);
+        }
+        if (near === Infinity) continue;
+        const g = Buildings.groundOf(b, terrain); if (g === null) continue;
+        const a = elevAngle(h, g + (b.known ? b.height : assumed), Math.max(1, near * d));
+        if (a > best.a) { best.a = a; best.d = near * d; best.known = b.known; }
+      }
+    }
+    return best;
+  }
+}
+
+/** Topocentric apparent position of the Sun or Moon from place {lat, lon, h}. */
+function bodyAt(body, date, place) {
+  const obs = new Astronomy.Observer(place.lat, place.lon, place.h || 0);
+  const eq = Astronomy.Equator(body, date, obs, true, true);
+  const hor = Astronomy.Horizon(date, obs, eq.ra, eq.dec, null);       // airless
+  const r = Math.asin(BODY_RADIUS_KM[body] / (eq.dist * KM_PER_AU)) / DEG;
+  const apparent = a => a + Astronomy.Refraction('normal', a);
+  // Refraction lifts the lower limb more than the upper one: the disc looks flattened.
+  const upper = apparent(hor.altitude + r), lower = apparent(hor.altitude - r);
+  return { alt: apparent(hor.altitude), az: hor.azimuth, r, upper, lower };
+}
+
+/** Direction of the Moon's bright limb, clockwise from the zenith. */
+function brightLimb(moon, sun) {
+  const d = (sun.az - moon.az) * DEG, a = sun.alt * DEG, b = moon.alt * DEG;
+  return Math.atan2(Math.cos(a) * Math.sin(d), Math.sin(a) * Math.cos(b) - Math.cos(a) * Math.sin(b) * Math.cos(d));
+}
+
+/** Rise/set events in [start, start + days). */
+function listEvents(body, place, start, days, kind) {
+  const obs = new Astronomy.Observer(place.lat, place.lon, 0), end = start.getTime() + days * 864e5, out = [];
+  for (const type of kind === 'any' ? ['rise', 'set'] : [kind]) {
+    let cursor = start;
+    for (;;) {
+      const t = Astronomy.SearchRiseSet(body, obs, type === 'rise' ? 1 : -1, cursor, 3);
+      if (!t || t.date.getTime() >= end) break;
+      out.push({ type, date: t.date });
+      cursor = new Date(t.date.getTime() + 6 * 36e5);
+    }
+  }
+  return out.sort((a, b) => a.date - b.date);
+}
+
+/** Positions near an event, every 2 minutes in time order, up to altitude maxAlt. */
+function trackOf(body, place, event, maxAlt) {
+  const dir = event.type === 'rise' ? 1 : -1, out = [];
+  for (let m = -16; m <= 300; m += 2) {
+    const t = event.date.getTime() + dir * m * MIN, b = bodyAt(body, new Date(t), place);
+    out.push({ t, ...b });
+    if (b.alt > maxAlt) break;
+  }
+  return dir === 1 ? out : out.reverse();
+}
+
+/** Absolute heights of the parts of the subject. */
+function heights(s) {
+  if (s.kind === 'peak') return { base: s.ground, top: s.ground, mid: s.ground };
+  return { base: s.ground + s.base, top: s.ground + s.top, mid: s.ground + (s.base + s.top) / 2 };
+}
+/** Height the body is aligned to, and offset in body radii above it. */
+function aimOf(s, align) {
+  const h = heights(s);
+  if (align === 'behind' && s.kind !== 'peak') return { h: h.mid, off: 0 };
+  return { h: h.top, off: align === 'rest' ? 1 : 0 };
+}
+/** Reference length compared with the body, null for summits and directions. */
+const sizeOf = s => s.kind === 'peak' || s.kind === 'dir' ? null : s.sizeBy === 'h' ? s.top - s.base : s.width;
+
+/** Half width of the subject at height m above its ground, matching the drawn silhouette. */
+function halfWidth(s, m) {
+  const w = s.width / 2, b = s.base, t = s.top;
+  if (m > t) return 0;
+  if (s.kind === 'dome') {
+    const lb = b + (t - b) * 0.59;
+    return m < b * 0.62 ? w * 1.7 : m < b ? w : m < lb ? w * Math.sqrt(1 - ((m - b) / (lb - b)) ** 2) : w * 0.1;
+  }
+  if (s.kind === 'spire') { const c = b + (t - b) * 0.42; return m < b ? w : m < c ? w * (1 - 0.8 * (m - b) / (c - b)) : w * 0.15 * (t - m) / (t - c); }
+  if (s.kind === 'tower' && m < b) return w * 4;
+  return w;
+}
+/** Fraction of the disc not hidden by the subject itself nor by terrain at angle level. */
+function visibleDisc(s, h, d, az, body, level) {
+  let seen = 0, all = 0;
+  for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) {
+    if (i * i + j * j > 38) continue;
+    all++;
+    const alt = (body.upper + body.lower) / 2 + j / 6.2 * (body.upper - body.lower) / 2;
+    if (alt <= level) continue;
+    if (s.kind !== 'dir') {
+      const x = Math.abs(wrap(body.az - az) * Math.cos(alt * DEG) + i / 6.2 * body.r) * DEG * d;
+      // Height, at the subject's distance, crossed by the ray at this altitude
+      const m = h + d * Math.tan(alt * DEG) + (1 - K_REFRACTION) * d * d / (2 * EARTH_R) - s.ground;
+      if (s.kind === 'peak' ? m < -x * 0.6 : x < halfWidth(s, m)) continue;     // summit drawn as a 0.6 slope
+    }
+    seen++;
+  }
+  return seen / all;
+}
+
+/** Highest terrain angle `a` along azimuth az between distances d0 and d1, and where it is (`d`).
+ *  Clutter (buildings, trees) is added between clutterFrom and clutterTo only:
+ *  the photographer is assumed to pick a spot that is open nearby. */
+function skyline(terrain, p, h, az, d0, d1, clutter = 0, clutterFrom = 0, clutterTo = 0) {
+  const best = { a: -90, d: null };
+  for (let d = d0; d <= d1; d += Math.max(25, d * 0.008)) {
+    const q = destination(p, az, d), g = terrain.at(q.lat, q.lon);
+    if (g === null) continue;
+    const a = elevAngle(h, g + (d > clutterFrom && d < clutterTo ? clutter : 0), d);
+    if (a > best.a) { best.a = a; best.d = d; }
+  }
+  return best;
+}
+const horizon = (...args) => skyline(...args).a;
+
+const cover = (lo, hi, level) => hi - lo < 1e-6 ? +(hi > level) : clamp((hi - Math.max(lo, level)) / (hi - lo), 0, 1);
+
+/** Horizon in an open direction (river, street): terrain, and buildings where they are loaded. */
+function openHorizon(cfg, terrain, p, h, az) {
+  const land = horizon(terrain, p, h, az, 60, cfg.far || FAR), roofs = cfg.built?.skyline(terrain, p, h, destination(p, az, REACH), REACH, [], cfg.clutter);
+  return roofs?.covered && !roofs.inside ? Math.max(land, roofs.a) : land;
+}
+
+/** How subject s looks from camera place p at absolute height h. */
+function viewSubject(cfg, terrain, p, h, s) {
+  const { d, az } = inverse(p, s), far = cfg.far || FAR;
+  if (s.kind === 'dir') return { s, d, az, front: -90, frontAt: null, back: openHorizon(cfg, terrain, p, h, az), ang: null, seen: 1, contrast: 1, wide: 0 };
+  const peak = s.kind === 'peak', gap = peak ? Math.max(350, d * 0.06) : 120, H = heights(s);
+  // Real buildings where they are loaded, otherwise a uniform obstacle height
+  const roofs = cfg.built?.skyline(terrain, p, h, s, d, cfg.subjects || [s], cfg.clutter), real = !!roofs?.covered;
+  const front = skyline(terrain, p, h, az, 40, d - gap, peak || real ? 0 : cfg.clutter, Math.max(500, d * 0.3), d - 200);
+  front.what = 'dal terreno';
+  if (real && roofs.a > front.a) Object.assign(front, { a: roofs.a, d: roofs.d, what: roofs.inside ? 'perché F cade dentro un edificio' : `da un edificio${roofs.known ? '' : ' (altezza presunta)'}` });
+  const back = horizon(terrain, p, h, az, d + gap, far);
+  const ang = { foot: elevAngle(h, s.ground, d), base: elevAngle(h, H.base, d), top: elevAngle(h, H.top, d) };
+  return {
+    s, d, az, front: front.a, frontAt: front.d, frontWhat: front.what, real, inside: !!roofs?.inside, back, ang, wide: peak ? 0 : Math.atan(s.width / d) / DEG,
+    seen: cover(ang.base, ang.top, peak ? front.a - 0.05 : front.a), contrast: cover(ang.base, ang.top, back)
+  };
+}
+
+/** Everything about one shot: camera place p, instant t, search settings cfg.
+ *  With cfg.body === 'None' only the line of sight and the sky light matter. */
+function evaluate(cfg, terrain, p, t) {
+  const s = cfg.subject, date = new Date(t), ground = terrain.at(p.lat, p.lon), h = (ground ?? s.ground ?? 0) + EYE;
+  const place = { ...p, h }, sun = bodyAt('Sun', date, place), v = viewSubject(cfg, terrain, p, h, s), { d, az, front, back, ang } = v;
+  const common = { p, t, d, az, h, ground, sun, front, frontAt: v.frontAt, frontWhat: v.frontWhat, inside: v.inside, back, ang, seenSubject: v.seen, contrast: v.contrast, align: cfg.align };
+  if (cfg.body === 'None') return { ...common, body: null, sep: 0, ratio: null, seenBody: 1, phase: 1, limb: 0, score: v.seen };
+
+  const isDir = s.kind === 'dir', body = bodyAt(cfg.body, date, place), aim = isDir ? null : aimOf(s, cfg.align);
+  const aimAlt = (isDir ? Math.max(back, 0) : elevAngle(h, aim.h, d)) + (isDir ? 1 : aim.off) * body.r;
+  const sep = Math.hypot(wrap(body.az - az) * Math.cos(body.alt * DEG), body.alt - aimAlt);
+  const size = sizeOf(s), out = {
+    ...common, body, aimAlt, sep,
+    ratio: size ? size / d / DEG / (2 * body.r) : null,
+    metresPerBody: 2 * body.r * DEG * d,
+    seenBody: visibleDisc(s, h, d, az, body, Math.max(front, back)),
+    phase: cfg.body === 'Moon' ? Astronomy.Illumination('Moon', date).phase_fraction : 1,
+    limb: cfg.body === 'Moon' ? brightLimb(body, sun) : 0
+  };
+  const wish = size ? size / (cfg.ratio * 2 * body.r * DEG) : cfg.km * 1000;
+  const off = isDir ? Math.abs(wrap(body.az - az)) / 2 : sep / 0.5;            // in units of a tolerable miss: 2 degrees or half a degree
+  const near = cfg.mode === 'date' ? ((isDir ? off * 2 : sep) < cfg.tol ? 1 / (1 + off * off) : 0)
+    : Math.exp(-((Math.log(d / wish) / 0.8) ** 2));
+  // A thin or daytime Moon is hard to see: rank it lower.
+  const visible = Math.min(1, out.seenBody / 0.4) * (cfg.body === 'Moon' ? clamp(out.phase * 1.5, 0.1, 1) * (sun.alt > 6 ? 0.4 : 1) : 1);      // 40% of the disc in view is enough
+  out.score = near * visible * out.seenSubject * (0.1 + 0.9 * out.contrast);
+  return out;
+}
+
+/** Camera places from which cfg.other stands right behind cfg.subject.
+ *  They lie on the line through both, on the near side. `lift` is the angle of the
+ *  background top above the foreground top; cfg.lift is the wanted one. */
+function findLine(cfg, terrain) {
+  const s = cfg.subject, o = cfg.other, back = inverse(s, o).az + 180, out = [], t = cfg.when;
+  const at = d => {
+    const p = destination(s, back, d), r = evaluate(cfg, terrain, p, t), v = viewSubject(cfg, terrain, p, r.h, o);
+    r.lift = v.ang.top - r.ang.top; r.seenOther = v.seen;
+    r.score = Math.exp(-(((r.lift - cfg.lift) / 0.6) ** 2)) * r.seenSubject * r.seenOther;
+    return r;
+  };
+  const min = Math.max(60, s.kind === 'peak' ? 1000 : s.top * 1.5), max = Math.max(min * 1.5, cfg.dmax * 1000), N = cfg.built ? 260 : 70;
+  let prev = null;
+  for (let i = 0; i < N; i++) {
+    const r = at(min * (max / min) ** (i / (N - 1)));
+    if (r.inside) continue;
+    if (prev && (prev.lift - cfg.lift) * (r.lift - cfg.lift) < 0) {          // refine where the wanted lift is met
+      let a = prev, b = r;
+      for (let k = 0; k < 12; k++) { const m = at((a.d + b.d) / 2); if ((a.lift - cfg.lift) * (m.lift - cfg.lift) <= 0) b = m; else a = m; }
+      out.push(b);
+    }
+    out.push(r); prev = r;
+  }
+  return out.filter(r => r.seenSubject > 0.2 && r.seenOther > 0.2).map(r => ({ event: null, best: r, line: [r] }));
+}
+
+/** Moon phase and sky light filters. */
+function passes(cfg, r) {
+  if (cfg.body === 'Moon' && r.phase < cfg.illum) return false;
+  if (cfg.body === 'Moon' && cfg.light === 'dusk' && (r.sun.alt < -9 || r.sun.alt > 4)) return false;
+  if (cfg.body === 'Moon' && cfg.light === 'night' && r.sun.alt > -12) return false;
+  return r.t >= cfg.notBefore;
+}
+
+/** Range of camera distances explored by the place search. */
+function distanceRange(cfg) {
+  const size = sizeOf(cfg.subject), wish = size ? size / (cfg.ratio * 0.0093) : cfg.km * 1000;
+  return { min: Math.max(150, wish * 0.25), max: Math.min(50000, wish * 2.2), wish };
+}
+
+/** Instants where f(sample) changes sign along a track, with the slope of f there. */
+function crossings(track, f) {
+  const out = [];
+  let prev = null;
+  for (const s of track) {
+    const v = f(s);
+    if (prev && v !== null && prev.v !== null && prev.v * v <= 0 && prev.v !== v) {
+      const u = prev.v / (prev.v - v);
+      out.push({ t: prev.s.t + u * (s.t - prev.s.t), rate: (v - prev.v) / (s.t - prev.s.t) });
+    }
+    prev = { s, v };
+  }
+  return out;
+}
+
+/** Alignments to try: a given one, or all of them. */
+const alignments = cfg => (cfg.align === 'auto' ? ['behind', 'tip', 'rest'] : [cfg.align]).map(align => ({ ...cfg, align }));
+
+/** Altitude mismatch at the aim point, for a camera at distance d and the body at b. */
+const missAt = (cfg, terrain, aim, d) => b => {
+  const s = cfg.subject, p = observerFor(s, b.az, d), g = terrain.at(p.lat, p.lon);
+  return b.alt - elevAngle((g ?? s.ground) + EYE, aim.h, d) - aim.off * b.r;
+};
+/** Camera place and instant at distance d, starting from instant t with mismatch slope rate.
+ *  The track is computed at the subject; the camera, kilometres away, has a slightly
+ *  different horizon, so iterate with the body as seen from the camera itself. */
+function solveAt(cfg, terrain, d, t, rate) {
+  const s = cfg.subject, miss = missAt(cfg, terrain, aimOf(s, cfg.align), d);
+  let p = observerFor(s, bodyAt(cfg.body, new Date(t), s).az, d);
+  for (let k = 0; k < 3; k++) {
+    t -= miss(bodyAt(cfg.body, new Date(t), p)) / rate;
+    p = observerFor(s, bodyAt(cfg.body, new Date(t), p).az, d);
+  }
+  return { p, t };
+}
+
+/** Second pass with real buildings: walk the places of one event about every 10 m and keep those
+ *  from which the subject is in view. Marks the event as closed when there is none. */
+function openPlaces(cfg, terrain, result) {
+  const s = cfg.subject, open = [];
+  for (const c of alignments(cfg)) {
+    const known = result.line.filter(q => q.align === c.align).sort((a, b) => a.d - b.d);
+    for (let i = 0; i < known.length; i++) {
+      const a = known[i], b = known[i + 1], n = b && b.d / a.d < 1.35 ? Math.min(60, Math.ceil((b.d - a.d) / 10)) : 1;
+      for (let k = 0; k < n; k++) {
+        const u = k / n, d = a.d + u * ((b?.d ?? a.d) - a.d), { p, t } = u ? solveAt(c, terrain, d, a.t + u * (b.t - a.t), a.rate) : a;
+        const g = terrain.at(p.lat, p.lon), h = (g ?? s.ground) + EYE, roofs = cfg.built.skyline(terrain, p, h, s, d, cfg.subjects, cfg.clutter);
+        if (roofs.inside || (roofs.covered && roofs.a > elevAngle(h, heights(s).top, d))) continue;      // cheap test first
+        const e = evaluate(c, terrain, p, t); e.rate = a.rate;
+        if (passes(cfg, e) && e.sep < 0.05 && e.seenBody > 0.1 && e.seenSubject > 0.2) open.push(e);
+      }
+    }
+  }
+  const pool = open.length ? open : result.line.map(q => { const e = evaluate({ ...cfg, align: q.align }, terrain, q.p, q.t); e.rate = q.rate; e.score = q.score * 0.05; return e; });
+  const best = pool.reduce((a, b) => b.score > a.score ? b : a), thin = Math.ceil(pool.length / 90);
+  return { ...result, best, closed: !open.length, line: pool.filter((q, i) => i % thin === 0 || q === best) };
+}
+
+/** Search camera places. Returns one entry per event: best shot plus the locus. */
+async function findSpots(cfg, terrain, progress) {
+  const s = cfg.subject, { min, max, wish } = distanceRange(cfg);
+  const events = listEvents(cfg.body, s, cfg.start, cfg.days, cfg.event), out = [];
+  const maxAlt = clamp(Math.atan2(heights(s).top - s.ground + (s.kind === 'peak' ? s.ground : 100), min) / DEG + 1, 3, 30);
+  const N = 36, dist = Array.from({ length: N }, (_, i) => min * (max / min) ** (i / (N - 1)));
+  for (let i = 0; i < events.length; i++) {
+    const track = trackOf(cfg.body, s, events[i], maxAlt), line = [];
+    for (const c0 of alignments(cfg)) for (const d of dist) {
+      const aim = aimOf(s, c0.align);
+      const miss = missAt(c0, terrain, aim, d);
+      for (const c of crossings(track, miss)) {
+        const { p, t } = solveAt(c0, terrain, d, c.t, c.rate), e = evaluate(c0, terrain, p, t);
+        e.rate = c.rate; line.push(e);
+      }
+    }
+    // Least bad place so far, shown when nothing qualifies
+    for (const q of line) { const m = q.seenSubject + q.seenBody - Math.abs(Math.log(q.d / wish)); if (q.t >= cfg.notBefore && (!out.nearest || m > out.nearest.m)) out.nearest = { m, best: q, event: events[i] }; }
+    const ok = line.filter(r => passes(cfg, r) && r.seenBody > 0.1 && r.seenSubject > 0.2);
+    if (ok.length) out.push({ event: events[i], best: ok.reduce((a, b) => b.score > a.score ? b : a), line: ok });
+    if (i % 4 === 0) await progress(i / events.length);
+  }
+  return out;
+}
+
+/** Best instant of one event for a fixed camera. */
+function bestTime(cfg, terrain, camera, event) {
+  const s = cfg.subject, { d, az } = inverse(camera, s), h = (terrain.at(camera.lat, camera.lon) ?? s.ground ?? 0) + EYE;
+  const isDir = s.kind === 'dir', aim = isDir ? null : aimOf(s, cfg.align);
+  const base = isDir ? Math.max(0, openHorizon(cfg, terrain, camera, h, az)) : elevAngle(h, aim.h, d), off = isDir ? 1 : aim.off;
+  const track = trackOf(cfg.body, camera, event, Math.max(base, 0) + 6);
+  if (isDir) return crossings(track, b => b.alt - base - off * b.r)[0]?.t ?? null;
+  let best = null;                                    // closest approach on each segment
+  for (let i = 1; i < track.length; i++) {
+    const v = b => [wrap(b.az - az) * Math.cos(b.alt * DEG), b.alt - base - off * b.r];
+    const a = v(track[i - 1]), b = v(track[i]), e = [b[0] - a[0], b[1] - a[1]];
+    const u = clamp(-(a[0] * e[0] + a[1] * e[1]) / (e[0] ** 2 + e[1] ** 2), 0, 1);
+    const q = Math.hypot(a[0] + u * e[0], a[1] + u * e[1]);
+    if (!best || q < best.q) best = { q, t: track[i - 1].t + u * (track[i].t - track[i - 1].t) };
+  }
+  return best && best.t;
+}
+
+/** Best shot of one event from a fixed camera, over the allowed alignments. */
+function bestFrom(cfg, terrain, camera, event) {
+  let best = null;
+  for (const c of cfg.subject.kind === 'dir' ? [{ ...cfg, align: 'rest' }] : alignments(cfg)) {
+    const t = bestTime(c, terrain, camera, event), r = t !== null && evaluate(c, terrain, camera, t);
+    if (r && (!best || r.score > best.score || (r.score === best.score && r.sep < best.sep))) best = r;
+  }
+  return best;
+}
+
+/** Search dates for a fixed camera. */
+async function findDates(cfg, terrain, camera, progress) {
+  const events = listEvents(cfg.body, camera, cfg.start, cfg.days, cfg.event), out = [];
+  for (let i = 0; i < events.length; i++) {
+    const best = bestFrom(cfg, terrain, camera, events[i]);
+    const miss = best && (cfg.subject.kind === 'dir' ? Math.abs(wrap(best.body.az - best.az)) : best.sep);
+    if (best && best.t >= cfg.notBefore && (!out.nearest || miss < out.nearest.m)) out.nearest = { m: miss, best, event: events[i] };
+    if (best && passes(cfg, best) && best.score > 0) out.push({ event: events[i], best, line: [best] });
+    if (i % 8 === 0) await progress(i / events.length);
+  }
+  return out;
+}
+</script>
+
+<script>
+/* =====================================================================
+ * APP: catalogue, request parsing, map, simulation, user interface.
+ * ===================================================================== */
+{
+const $ = id => document.getElementById(id);
+// A host that embeds this page with a strict content policy blocks every map and elevation request.
+let blocked = false;
+document.addEventListener('securitypolicyviolation', e => {
+  if (/^(img|connect)-src/.test(e.effectiveDirective)) { blocked = true; $('blocked').hidden = false; }
+});
+const nf = (x, k = 1) => x.toLocaleString('it-IT', { minimumFractionDigits: k, maximumFractionDigits: k });
+
+/* --- Catalogue ------------------------------------------------------
+ * Add subjects here. `camera` presets a fixed camera; `when` picks an
+ * entry by event when several share an alias. Heights are from the ground. */
+const CATALOG = [
+  { alias: 'cupolone|brunelleschi|duomo di firenze|cupola', name: 'Cupola del Brunelleschi', kind: 'dome', lat: 43.77319, lon: 11.25672, ground: 50, width: 54.8, base: 55, top: 116, sizeBy: 'w', note: 'Diametro esterno 54,8 m, imposta a 55 m, lanterna fino a 116 m (fonti pubblicate). Quota del suolo stimata: 50 m.' },
+  { alias: 'giotto', name: 'Campanile di Giotto', kind: 'tower', lat: 43.77287, lon: 11.25563, ground: 50, width: 14.5, base: 0, top: 84.7, sizeBy: 'h' },
+  { alias: 'arnolfo|palazzo vecchio', name: 'Torre di Arnolfo', kind: 'tower', lat: 43.76930, lon: 11.25615, ground: 50, width: 8, base: 44, top: 94, sizeBy: 'h' },
+  { alias: 'torre di pisa|torre pendente', name: 'Torre di Pisa', kind: 'tower', lat: 43.72295, lon: 10.39660, ground: 4, width: 15.5, base: 0, top: 56, sizeBy: 'h' },
+  { alias: 'san pietro', name: 'Cupola di San Pietro', kind: 'dome', lat: 41.90217, lon: 12.45335, ground: 32, width: 58, base: 75, top: 136, sizeBy: 'w' },
+  { alias: 'mole', name: 'Mole Antonelliana', kind: 'spire', lat: 45.06918, lon: 7.69323, ground: 235, width: 38, base: 45, top: 167, sizeBy: 'h' },
+  { alias: 'superga', name: 'Basilica di Superga', kind: 'dome', lat: 45.08072, lon: 7.76742, ground: 672, width: 26, base: 45, top: 75, sizeBy: 'w', note: 'Alta 75 m, base a 672 m (sito della basilica). Larghezza della cupola e altezza del tamburo sono stime.' },
+  { alias: 'mangia', name: 'Torre del Mangia', kind: 'tower', lat: 43.31818, lon: 11.33210, ground: 318, width: 7, base: 30, top: 88, sizeBy: 'h' },
+  { alias: 'monviso', name: 'Monviso', kind: 'peak', lat: 44.6676, lon: 7.0906, ground: 3841, km: 25 },
+  { alias: 'cervino|matterhorn', name: 'Cervino', kind: 'peak', lat: 45.9764, lon: 7.6586, ground: 4478, km: 10 },
+  { alias: 'cimone', name: 'Monte Cimone', kind: 'peak', lat: 44.1937, lon: 10.7010, ground: 2165, km: 12 },
+  { alias: 'falterona', name: 'Monte Falterona', kind: 'peak', lat: 43.8727, lon: 11.6966, ground: 1654, km: 10 },
+  { alias: 'arno', when: 'rise', name: 'Arno verso est, da Ponte alle Grazie', kind: 'dir', lat: 43.76489, lon: 11.27108, camera: { lat: 43.76617, lon: 11.25873 }, tol: 5 },
+  { alias: 'arno', when: 'set', name: 'Arno verso ovest, da Ponte alle Grazie', kind: 'dir', lat: 43.76793, lon: 11.25314, camera: { lat: 43.76617, lon: 11.25873 }, tol: 5 }
+];
+const EXAMPLES = ['cupolone al tramonto', 'cupolone con la luna piena che sorge', 'luna che sorge sull’Arno', 'tramonto sull’Arno', 'Torre di Pisa al tramonto', 'Monviso al tramonto', 'Monte Cimone al sorgere della luna'];
+const DEFAULT_NOTE = 'Misure e quota sono stime: controllale. Verifica anche che il segnaposto cada sul punto esatto, con la vista satellite.';
+
+/* --- State --------------------------------------------------------- */
+let subjects = [], active = 0;               // subjects[0] is the main one; `active` is the one shown in the form
+let camera = null, results = [], current = null, shot = null, now = null, view = { az: 0, alt: 0 }, layers = null, busy = false, lastCfg = null;
+const say = text => { $('msg').textContent = text; };
+
+/** Elevation tile (terrarium encoding) decoded to metres. */
+const scratch = document.createElement('canvas'); scratch.width = scratch.height = TILE;
+const scratchG = scratch.getContext('2d', { willReadFrequently: true });
+const terrain = new Terrain((z, x, y) => new Promise((ok, no) => {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    scratchG.clearRect(0, 0, TILE, TILE); scratchG.drawImage(img, 0, 0);          // one canvas for all tiles: phones have little canvas memory
+    const px = scratchG.getImageData(0, 0, TILE, TILE).data, out = new Float32Array(TILE * TILE);
+    for (let i = 0; i < out.length; i++) out[i] = px[4 * i] * 256 + px[4 * i + 1] + px[4 * i + 2] / 256 - 32768;
+    ok(out);
+  };
+  img.onerror = () => no(new Error('tile'));
+  img.src = `https://tiles.mapterhorn.com/${z}/${x}/${y}.webp`;
+}));
+
+/** OpenStreetMap buildings. The tile address changes with every weekly build, so ask for it first. */
+let tileAddress = null;
+const buildings = new Buildings(async (z, x, y) => {
+  tileAddress ??= fetch('https://tiles.openfreemap.org/planet').then(r => { if (!r.ok) throw new Error('tilejson'); return r.json(); }).then(j => j.tiles[0]);
+  let address; try { address = await tileAddress; } catch (err) { tileAddress = null; throw err; }
+  const r = await fetch(address.replace('{z}', z).replace('{x}', x).replace('{y}', y));
+  if (r.status === 404 || r.status === 204) return new Uint8Array(0);      // nothing mapped there
+  if (!r.ok) throw new Error('tile');
+  return new Uint8Array(await r.arrayBuffer());
+});
+
+/* --- Map ----------------------------------------------------------- */
+const map = L.map('map').setView([43.7731, 11.2567], 13);
+const OSM = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const base = {
+  'OpenStreetMap': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: OSM, referrerPolicy: 'strict-origin-when-cross-origin' }),
+  'OpenTopoMap (rilievo)': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: OSM + ', © OpenTopoMap (CC-BY-SA)' }),
+  'Carta chiara': L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 20, attribution: OSM + ', © CARTO' }),
+  'Satellite': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Immagini © Esri' })
+};
+// openstreetmap.org requires a Referer header, which browsers never send from a local file:
+// there, start from another map drawn from the same OpenStreetMap data.
+if (location.protocol === 'file:') delete base['OpenStreetMap'];
+const order = Object.values(base);
+order.forEach((layer, i) => {                    // move on to the next map when one does not load
+  let ok = false, bad = 0;
+  layer.on('tileload', () => { ok = true; });
+  layer.on('tileerror', () => { if (!ok && ++bad === 4 && map.hasLayer(layer) && order[i + 1]) { layer.remove(); order[i + 1].addTo(map); } });
+});
+order[0].addTo(map);
+L.control.layers(base).addTo(map); L.control.scale({ imperial: false }).addTo(map);
+map.attributionControl.addAttribution('Edifici: <a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a>, dati © OpenStreetMap. Quote © <a href="https://mapterhorn.com/attribution">Mapterhorn</a>');
+const pin = (cls, text) => L.divIcon({ className: '', html: `<div class="pin ${cls}">${text}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
+const pins = L.layerGroup().addTo(map);
+const pinC = L.marker([43.7731, 11.2567], { icon: pin('c', 'F'), draggable: true, title: 'Fotocamera', zIndexOffset: 500 });
+const overlay = L.layerGroup().addTo(map), wedge = L.layerGroup().addTo(map);
+pinC.on('dragend', () => moveCamera(pinC.getLatLng()));
+map.on('click', e => {
+  const what = $('click').value;
+  if (what === 't') moveSubject(active, e.latlng);
+  else if (what === 'c') moveCamera(e.latlng);
+  else if (what === 'a') { $('click').value = ''; addSubject({ name: `Soggetto ${subjects.length + 1}`, kind: 'block', lat: e.latlng.lat, lon: e.latlng.lng, ground: null, top: 30, width: 15, sizeBy: 'h' }); }
+});
+/** Redraw one numbered pin per subject; clicking a pin opens it in the form. */
+function drawPins() {
+  pins.clearLayers();
+  subjects.forEach((s, i) => L.marker([s.lat, s.lon], { icon: pin('t', i + 1), draggable: true, title: s.name })
+    .on('dragend', e => moveSubject(i, e.target.getLatLng())).on('click', () => { active = i; fillForm(); }).addTo(pins));
+}
+
+function placeCamera(p) { camera = { lat: p.lat, lon: p.lon }; pinC.setLatLng([p.lat, p.lon]).addTo(map); }
+/** Move subject i. After a long move the base height is read again from the terrain. */
+async function moveSubject(i, ll) {
+  const s = subjects[i]; if (!s) return;
+  const to = { lat: +ll.lat.toFixed(5), lon: +ll.lng.toFixed(5) }, far = inverse(s, to).d > 300;
+  Object.assign(s, to); active = i; drawPins();
+  if (far && s.kind !== 'dir') Object.assign(s, await complete({ ...s, ground: null, note: '' }).catch(() => ({})));
+  fillForm(); recalc();
+}
+/** Append a subject, filling its ground height, and select it. */
+async function addSubject(s) {
+  try {
+    if (s.kind === 'dir') throw new Error('Una direzione può essere solo il soggetto principale.');
+    s.lat = +(+s.lat).toFixed(5); s.lon = +(+s.lon).toFixed(5);
+    subjects.push({ ...DEFAULTS, ...await complete(s) }); active = subjects.length - 1;
+    fillForm(); recalc();
+  } catch (err) { say(err.message); }
+}
+/** Moving the camera finds the best instant of the selected day from there. */
+function moveCamera(ll) {
+  placeCamera({ lat: ll.lat, lon: ll.lng });
+  if ($('mode').value === 'date' || !current || !lastCfg) { recalc(); return; }
+  if (lastCfg.body === 'None') { show(evaluate(lastCfg, terrain, camera, lastCfg.when), false); return; }
+  const best = bestFrom(lastCfg, terrain, camera, current.event);
+  if (best) show(best, false);
+}
+
+/* --- Subject ------------------------------------------------------- */
+const DEFAULTS = { name: 'Soggetto', kind: 'block', ground: 0, width: 15, base: 0, top: 30, sizeBy: 'h', note: '' };
+const FORM = { name: 'name', kind: 'kind', lat: 'lat', lon: 'lon', ground: 'ground', width: 'width', base: 'base', top: 'top', sizeBy: 'sizeby' };
+/** Start over with a single subject. */
+function setSubject(s) {
+  subjects = [{ ...DEFAULTS, ...s }]; active = 0;
+  if (s.km) $('km').value = s.km;
+  if (s.kind === 'dir') $('mode').value = 'date'; else if ($('body').value !== 'None') $('mode').value = 'spot';
+  $('tol').value = s.tol || 0.5;
+  if (s.camera) placeCamera(s.camera);
+  fillForm();
+}
+/** Show subjects[active] in the form and refresh list and pins. */
+function fillForm() {
+  const s = subjects[active]; if (!s) return;
+  for (const [k, id] of Object.entries(FORM)) $(id).value = s[k] ?? '';
+  $('note').textContent = s.note || DEFAULT_NOTE;
+  const box = $('subjects'); box.textContent = '';
+  subjects.forEach((q, i) => {
+    const row = document.createElement('div');
+    const add = (text, label, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.className = cls; if (label) b.title = b.ariaLabel = label; b.onclick = fn; row.append(b); return b; };
+    add(`${i + 1}. ${q.name}`, '', () => { active = i; fillForm(); }, 'pick').setAttribute('aria-pressed', i === active);
+    if (i > 0) add('Principale', `Rendi ${q.name} il soggetto principale`, () => { subjects.splice(i, 1); subjects.unshift(q); active = 0; fillForm(); recalc(); });
+    if (subjects.length > 1) add('Togli', `Togli ${q.name}`, () => { subjects.splice(i, 1); active = 0; fillForm(); recalc(); });
+    box.append(row);
+  });
+  drawPins(); sync();
+}
+/** Show only the controls that matter for the current choice. */
+function sync() {
+  const kind = $('kind').value, sized = kind !== 'peak' && kind !== 'dir', main = subjects[0]?.kind, date = $('mode').value === 'date' || main === 'dir';
+  const none = $('body').value === 'None', hide = (id, h) => { $(id).hidden = h; };
+  document.querySelectorAll('.dim').forEach(e => { e.hidden = !sized; });
+  hide('lground', kind === 'dir');
+  $('lground').firstElementChild.textContent = kind === 'peak' ? 'Quota della vetta (m slm)' : 'Quota della base (m slm)';
+  $('startlabel').textContent = none ? 'Giorno dello scatto' : 'Dal giorno';
+  hide('lratio', none || date || main === 'peak'); hide('lkm', none || date || main !== 'peak'); hide('ltol', none || !date);
+  hide('levent', none); hide('ldays', none); hide('lalign', none || main === 'dir'); hide('lhour', !none); hide('llift', !none || date); hide('ldmax', !none || date);
+  $('lillum').hidden = $('llight').hidden = $('body').value !== 'Moon';
+}
+['mode', 'body'].forEach(id => $(id).addEventListener('change', sync));
+// The form edits subjects[active].
+for (const [k, id] of Object.entries(FORM)) $(id).addEventListener('change', async () => {
+  const s = subjects[active]; if (!s) return;
+  s[k] = $(id).type === 'number' ? parseFloat($(id).value) : $(id).value;
+  if (k === 'kind' && s.kind === 'peak') Object.assign(s, await complete({ ...s, ground: null }).catch(() => ({})));
+  if (k === 'kind' && s.kind === 'town') Object.assign(s, { width: 300, base: 0, top: 15 });
+  fillForm(); recalc();
+});
+// Every field of the two panels takes part in the calculation: recompute when one changes.
+let timer = 0;
+const recalc = () => { clearTimeout(timer); timer = setTimeout(run, 350); };
+document.querySelectorAll('#panels input, #panels select').forEach(e => { if (e.id !== 'addq' && !Object.values(FORM).includes(e.id)) e.addEventListener('change', recalc); });
+$('addmap').addEventListener('click', () => { $('click').value = 'a'; $('map').scrollIntoView({ block: 'nearest' }); say('Tocca la mappa dove si trova il nuovo soggetto.'); });
+$('addname').addEventListener('click', () => { const q = $('addq').value.trim(); if (q) lookUp(plain(q), q, $('found2'), s => { $('addq').value = ''; addSubject({ ...s }); }); });
+$('addq').addEventListener('keydown', e => { if (e.key === 'Enter') $('addname').click(); });
+
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** Read the form into a search configuration; throws an Italian message when invalid. */
+function readConfig() {
+  const num = (id, label, lo, hi) => {
+    const v = parseFloat($(id).value);
+    if (!(v >= lo && v <= hi)) throw new Error(`${label}: serve un valore tra ${lo} e ${hi}.`);
+    return v;
+  };
+  const inside = (v, label, lo, hi) => { if (!(v >= lo && v <= hi)) throw new Error(`${label}: serve un valore tra ${lo} e ${hi}.`); };
+  const list = subjects.map(s => ({ ...s })), body = $('body').value;
+  if (!list.length) throw new Error('Scegli un soggetto.');
+  for (const s of list) {
+    inside(s.lat, `${s.name}, latitudine`, -65, 65); inside(s.lon, `${s.name}, longitudine`, -180, 180);
+    if (s.kind === 'dir') { if (s !== list[0]) throw new Error('Una direzione può essere solo il soggetto principale.'); s.ground = null; continue; }
+    inside(s.ground, `${s.name}, quota`, -430, 8900);
+    if (s.kind === 'peak') continue;
+    inside(s.width, `${s.name}, larghezza`, 0.5, 5000); inside(s.base, `${s.name}, inizio del corpo`, 0, 1000); inside(s.top, `${s.name}, cima`, 0.5, 1000);
+    if (s.top <= s.base) throw new Error(`${s.name}: la cima deve stare più in alto dell’inizio del corpo.`);
+  }
+  const [y, m, d] = $('start').value.split('-').map(Number);
+  if (!y) throw new Error('Scegli il giorno di partenza.');
+  const mode = list[0].kind === 'dir' ? 'date' : $('mode').value;
+  if (mode === 'date' && !camera) throw new Error('Scegli dove sta la fotocamera: imposta «Clic sulla mappa» su «sposta la fotocamera» e tocca la mappa.');
+  let subject = list[0], other = null;
+  if (body === 'None' && mode === 'spot') {
+    if (list.length < 2) throw new Error('Senza astro servono due soggetti da allineare: aggiungine uno. Oppure scegli «Fotocamera fissa» e metti F sulla mappa.');
+    // The foreground is the first subject that is not a mountain.
+    subject = list.find(s => s.kind !== 'peak') || list[0]; other = list.find(s => s !== subject);
+    if (inverse(subject, other).d < 50) throw new Error('I due soggetti sono nello stesso punto.');
+  }
+  const [hh, mm] = ($('hour').value || '12:00').split(':').map(Number), sized = !['peak', 'dir'].includes(subject.kind);
+  const from = mode === 'date' ? camera : subject, dmax = num('dmax', 'Distanza massima', 0.2, 50);
+  const far = Math.min(250000, Math.max(FAR, ...list.map(s => inverse(from, s).d * 1.1 + (other ? dmax * 1000 : 0))));
+  return {
+    subject, other, subjects: list, far, dmax, lift: num('lift', 'Cima dello sfondo', -20, 20), when: new Date(y, m - 1, d, hh, mm).getTime(), mode, body, event: $('event').value, align: $('align').value, light: $('light').value,
+    start: new Date(y, m - 1, d), notBefore: isoDay(new Date()) === $('start').value ? Date.now() - 5 * MIN : -Infinity, days: Math.round(num('days', 'Giorni', 1, 730)),
+    ratio: sized ? num('ratio', 'Soggetto / astro', 0.1, 40) : 1, km: subject.kind === 'peak' ? num('km', 'Distanza', 0.3, 60) : 10,
+    tol: num('tol', 'Tolleranza', 0.05, 15), illum: num('illum', 'Luna illuminata', 0, 100) / 100, clutter: num('clutter', 'Ostacoli', 0, 60)
+  };
+}
+
+/* --- Request parsing ----------------------------------------------- */
+const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ');
+/** Turn a sentence into settings; returns the words left for a place search. */
+function parseRequest(text) {
+  const q = plain(text), moon = /\b(luna|plenilunio)\b/.test(q);
+  const rise = /\b(sorg\w*|alba|nasc\w*|levar\w*)\b/.test(q), set = /\b(tramont\w*|cala\w*)\b/.test(q);
+  const full = /\b(piena|plenilunio)\b/.test(q);
+  const start = new Date(); let days = full ? 365 : 30;
+  if (/\b(oggi|stasera|stanotte|stamattina)\b/.test(q)) days = 1;
+  if (/\bdomani\b/.test(q)) { start.setDate(start.getDate() + 1); days = 1; }
+  if (/\bsettimana\b/.test(q)) days = 7;
+  if (/\banno\b/.test(q)) days = 365;
+  const rest = q.replace(/\b(luna|sole|plenilunio|piena|sorg\w*|alba|nasc\w*|levar\w*|tramont\w*|cala\w*|oggi|stasera|stanotte|stamattina|domani|settimana|anno|vetta|cima|quest[oa]|fotograf\w*|voglio|vorrei|dietro|sopra|che|con|quando)\b/g, ' ')
+    .replace(/^\s*((al|allo|alla|il|lo|la|le|l|i|del|dello|della|dell|di|sul|sullo|sulla|sull|e|a|in|un|una)\s+)+/, '')
+    .replace(/(\s+(al|allo|alla|il|lo|la|le|l|del|della|dell|di|sul|sulla|sull|e|a|in))+\s*$/, '').replace(/\s+/g, ' ').trim();
+  const hint = moon || rise || set || /\bsole\b/.test(q);
+  return { q, rest, days, start, hint, body: moon ? 'Moon' : 'Sun', event: rise && !set ? 'rise' : set && !rise ? 'set' : 'any', illum: full ? 95 : 0 };
+}
+/** OpenStreetMap place search, run once per submit. */
+async function searchPlaces(text) {
+  const u = 'https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ format: 'jsonv2', q: text, limit: 8, extratags: 1, 'accept-language': 'it', viewbox: map.getBounds().pad(3).toBBoxString() });   // prefer places near the map
+  const r = await fetch(u);
+  if (!r.ok) throw new Error('ricerca');
+  return r.json();
+}
+function subjectFromPlace(o) {
+  const x = o.extratags || {}, cat = o.category || o.class, name = o.name || o.display_name.split(',')[0], at = { name, lat: +(+o.lat).toFixed(5), lon: +(+o.lon).toFixed(5) };
+  if (cat === 'natural' && ['peak', 'volcano', 'ridge', 'hill'].includes(o.type)) return { ...at, kind: 'peak', ground: parseFloat(x.ele) || null };
+  if (['city', 'town', 'village', 'hamlet', 'suburb'].includes(o.type) || ['city', 'town', 'village', 'hamlet'].includes(o.addresstype)) return { ...at, kind: 'town', ground: null, width: 300, base: 0, top: 15, sizeBy: 'w', note: 'Paese: larghezza e altezza sono valori generici. Correggili e sposta il segnaposto sulla parte visibile.' };
+  if (cat === 'waterway') return { ...at, kind: 'dir', tol: 5, note: 'Metti F dove stai (per esempio su un ponte) e il soggetto 1 più avanti lungo il fiume: la linea tra i due è la direzione di ripresa.' };
+  const top = parseFloat(x.height) || null;
+  return { ...at, kind: /tower|campanile|torre/i.test(o.type + name) ? 'tower' : 'block', ground: null, top: top || 30, width: 15, sizeBy: 'h', note: top ? `Altezza ${top} m da OpenStreetMap. Larghezza e quota sono stime: controllale.` : 'Altezza e larghezza sconosciute: ho messo 30 × 15 m. Correggile in «Soggetti e misure» e cerca di nuovo.' };
+}
+/** Fill unknown heights from the terrain and snap summits to the local maximum. */
+async function complete(s) {
+  if (s.kind === 'dir') return s;
+  if (s.kind !== 'peak' && s.ground !== null) return s;
+  await terrain.load(s, 1500, 12);
+  if (s.kind === 'peak') {
+    const m = terrain.summit(s, 400);
+    if (!Number.isFinite(m.h)) { if (s.ground === null) throw new Error('Quota della vetta non disponibile: inseriscila a mano.'); return s; }
+    const diff = s.ground === null ? 0 : m.h - s.ground;
+    return { ...s, lat: +m.lat.toFixed(5), lon: +m.lon.toFixed(5), ground: s.ground ?? Math.round(m.h), note: Math.abs(diff) > 80 ? `Attenzione: il modello del terreno dà ${Math.round(m.h)} m contro ${s.ground} m. Controlla la posizione del segnaposto.` : `Posizione agganciata al punto più alto del modello del terreno (${Math.round(m.h)} m).` };
+  }
+  const g = terrain.at(s.lat, s.lon);
+  return { ...s, ground: g === null ? 0 : Math.round(g) };
+}
+
+let lastText = null;
+$('ask').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (busy) return;
+  const text = $('q').value.trim();
+  $('found').textContent = '';
+  if (text === lastText || !text) { run(); return; }          // same sentence: keep manual edits
+  const r = parseRequest(text);
+  if (r.hint) { $('body').value = r.body; $('event').value = r.event; $('days').value = r.days; $('illum').value = r.illum; $('start').value = isoDay(r.start); }
+  const hits = CATALOG.filter(c => new RegExp(`\\b(${c.alias})\\b`).test(r.q));
+  const hit = hits.find(c => c.when === r.event) || hits[0];
+  if (hit) {
+    if (hit.when && r.event === 'any') $('event').value = hit.when;
+    if (hit.kind === 'dir' && r.days === 30) $('days').value = 365;     // a fixed direction is matched a few times a year
+    lastText = text; await choose(hit); return;
+  }
+  if (!r.rest) { lastText = text; sync(); run(); return; }
+  lookUp(r.rest, r.rest, $('found'), s => { lastText = text; choose(s); });
+});
+/** Find a subject by name, first in the catalogue and then on OpenStreetMap; `pick` receives it. */
+async function lookUp(q, text, box, pick) {
+  box.textContent = '';
+  const hit = CATALOG.find(c => !c.when && new RegExp(`\\b(${c.alias})\\b`).test(q));
+  if (hit) { pick(hit); return; }
+  say(`Cerco «${text}»…`);
+  try {
+    const places = await searchPlaces(text);
+    if (!places.length) { say(`Non trovo «${text}». Prova un nome diverso o usa la mappa.`); return; }
+    say(places.length === 1 ? 'Ho trovato solo questo. Se è quello giusto, sceglilo:' : 'Quale intendi?');
+    for (const p of places) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = p.display_name;
+      b.onclick = () => { box.textContent = ''; pick(subjectFromPlace(p)); };
+      box.append(b);
+    }
+  } catch { say('La ricerca dei luoghi non risponde (serve Internet). Riprova, oppure usa la mappa.'); }
+}
+async function choose(s) {
+  try {
+    const full = await complete(s);
+    setSubject(full);
+    if (s.kind === 'dir' && !s.camera) { camera = null; pinC.remove(); map.setView([s.lat, s.lon], 14); say('Metti F dove stai e il soggetto 1 più avanti lungo il fiume, poi cerca.'); $('click').value = 'c'; return; }
+    await run();
+  } catch (err) { say(err.message); }
+}
+
+/* --- Search -------------------------------------------------------- */
+let again = false;
+async function run() {
+  if (busy) { again = true; return; }
+  let cfg;
+  try { cfg = readConfig(); } catch (err) { say(err.message); return; }
+  busy = true; $('go').disabled = true; save();
+  try {
+    say('Scarico le quote del terreno…');
+    const reach = cfg.other ? cfg.dmax * 1000 : cfg.mode === 'spot' ? distanceRange(cfg).max : Math.min(15000, inverse(camera, cfg.subject).d + 2000);
+    await terrain.prepare(cfg.mode === 'spot' ? cfg.subject : camera, reach, cfg.far, cfg.subjects);
+    const place = cfg.mode === 'spot' ? cfg.subject : camera;
+    if (terrain.at(place.lat, place.lon) === null || terrain.failed > terrain.wanted * 0.25) {
+      results = []; current = shot = null; $('list').textContent = ''; overlay.clearLayers(); clearSim();
+      throw new Error(`le quote del terreno non si caricano (${terrain.failed} riquadri su ${terrain.wanted}). Senza terreno il risultato sarebbe sbagliato, quindi non lo calcolo.`);
+    }
+    const tick = async f => { say(`Calcolo… ${Math.round(f * 100)}%`); await new Promise(r => setTimeout(r)); };
+    const useHouses = $('houses').checked, pathsFrom = (places, to) => new Set(places.flatMap(p => to.flatMap(q => [...Buildings.path(p, q)])));
+    if (useHouses && (cfg.mode === 'date' || cfg.other)) {
+      say('Scarico gli edifici…');
+      const from = cfg.other ? [destination(cfg.subject, inverse(cfg.subject, cfg.other).az + 180, Math.min(REACH, cfg.dmax * 1000))] : [camera];
+      await buildings.load(pathsFrom(from, cfg.other ? [cfg.subject, cfg.other] : cfg.subjects.map(q => q.kind === 'dir' ? destination(camera, inverse(camera, q).az, REACH) : q)));
+    }
+    if (useHouses) cfg.built = buildings;
+    results = cfg.other ? findLine(cfg, terrain) : cfg.body === 'None' ? [{ event: null, best: evaluate(cfg, terrain, camera, cfg.when), line: [] }]
+      : cfg.mode === 'spot' ? await findSpots({ ...cfg, built: null, clutter: useHouses ? 0 : cfg.clutter }, terrain, tick) : await findDates(cfg, terrain, camera, tick);
+    if (useHouses && cfg.mode === 'spot' && !cfg.other && results.length) {
+      const top = [...results].sort((a, b) => b.best.score - a.best.score).slice(0, 30);
+      say('Scarico gli edifici…');
+      // Best places first, so that they are covered if the limit on tiles is hit
+      await buildings.load(pathsFrom(top.flatMap(q => q.line).sort((a, b) => b.score - a.score).map(q => q.p), [cfg.subject]));
+      const done = new Map();
+      for (let i = 0; i < top.length; i++) { done.set(top[i], openPlaces(cfg, terrain, top[i])); say(`Cerco posti non chiusi dagli edifici… ${Math.round(100 * (i + 1) / top.length)}%`); await new Promise(q => setTimeout(q)); }
+      results = results.map(q => done.get(q) || { ...q, unchecked: true });
+    }
+    lastCfg = cfg;
+    $('sort').value = 'score';
+    const n = results.length, miss = terrain.failed ? ` Mancano ${terrain.failed} riquadri di quote: i risultati sono meno affidabili.` : '';
+    say((n && cfg.body === 'None' ? cfg.other ? `Posti da cui ${cfg.other.name} sta dietro ${cfg.subject.name}.` : lineReport(results[0].best, cfg.subject)
+      : n ? `${n} ${n === 1 ? 'occasione' : 'occasioni'} per ${cfg.subject.name}${results.some(q => q.closed) ? `, ma ${results.filter(q => q.closed).length} senza un posto libero da edifici` : ''}.` : 'Nessun allineamento utile. ' + advice(cfg)) + miss);
+    current = null; shot = null; renderList();
+    if (n) select(ordered()[0], true);
+    else {
+      // Nothing qualifies: still show a frame, on the closest passage or at least on the subject.
+      let near = results.nearest;
+      if (!near && cfg.mode === 'date') near = { event: null, best: evaluate(cfg, terrain, camera, Math.max(cfg.start.getTime() + 12 * 36e5, cfg.notBefore)) };
+      if (near) {
+        current = { event: near.event, best: near.best, line: [near.best] }; placeCamera(near.best.p); show(near.best, true);
+        const b = near.best, name = cfg.body === 'Sun' ? 'il Sole' : 'la Luna';
+        say(`Nessun allineamento utile. ${why(cfg, b)} ` + (near.event ? `Ti mostro il caso meno lontano: ${when(b.t, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}, con ${name} a ${nf(near.event && cfg.subject.kind === 'dir' ? near.m : b.sep)}° dal punto scelto.` : 'Ti mostro comunque l’inquadratura.') + miss);
+      } else { overlay.clearLayers(); clearSim(); map.setView([cfg.subject.lat, cfg.subject.lon], 13); }
+    }
+  } catch (err) { console.error(err); say('Calcolo fermo: ' + err.message); }
+  busy = false; $('go').disabled = false;
+  if (again) { again = false; run(); }
+}
+/** What hides a subject and where. */
+const coveredBy = v => v.inside ? 'F cade dentro un edificio' : `coperto ${v.frontWhat} a ${v.frontAt < 1000 ? `${Math.round(v.frontAt)} m` : `${nf(v.frontAt / 1000)} km`} da F`;
+/** One sentence on whether the line of sight is free. */
+const lineReport = (r, s) => s.kind === 'dir' ? 'Vista calcolata.' : r.seenSubject > 0.98 ? `Linea di vista libera verso ${s.name}.`
+  : `${r.seenSubject > 0.02 ? `Si vede solo il ${Math.round(r.seenSubject * 100)}% di` : 'Non si vede'} ${s.name}: ${coveredBy(r)}.`;
+/** Why the closest passage was rejected, in one sentence. */
+function why(cfg, b) {
+  if (cfg.mode === 'date' && b.body && (cfg.subject.kind === 'dir' ? Math.abs(wrap(b.body.az - b.az)) : b.sep) >= cfg.tol) return `Nel periodo nessun passaggio sta entro ${nf(cfg.tol)}°: aumenta i giorni o la tolleranza.`;
+  if (cfg.body === 'Moon' && b.phase < cfg.illum) return `La Luna è illuminata solo al ${Math.round(b.phase * 100)}%, sotto il minimo chiesto.`;
+  if (b.seenSubject < 0.2) return `Il soggetto non si vede: ${coveredBy(b)}.`;
+  if (b.seenBody < 0.1) return 'L’astro è nascosto.';
+  if (cfg.body === 'Moon' && cfg.light) return 'La luce del cielo non è quella chiesta.';
+  return advice(cfg);
+}
+const advice = cfg => cfg.other ? `Il terreno copre sempre ${cfg.subject.name} o ${cfg.other.name} lungo la retta. Prova una distanza massima diversa o un altro soggetto davanti.`
+  : cfg.mode === 'date' ? 'Aumenta i giorni o la tolleranza.'
+  : 'Colline o ostacoli coprono sempre l’astro o il soggetto. Prova più giorni, un rapporto soggetto/astro maggiore o «Appoggiato sulla cima».';
+
+const ordered = () => [...results].sort($('sort').value === 'date' ? (a, b) => a.best.t - b.best.t : (a, b) => b.best.score - a.best.score);
+const when = (t, opt) => new Date(t).toLocaleString('it-IT', opt);
+function renderList() {
+  $('list').textContent = '';
+  $('listhead').hidden = lastCfg?.body === 'None' && !lastCfg.other; $('listtitle').textContent = lastCfg?.other ? 'Posti sulla retta' : 'Occasioni'; $('sort').hidden = !!lastCfg?.other;
+  if ($('listhead').hidden) return;
+  const peak = lastCfg && !sizeOf(lastCfg.subject);
+  for (const r of ordered().slice(0, 80)) {
+    const b = document.createElement('button'), s = r.best; b.type = 'button';
+    b.setAttribute('aria-pressed', r === current);
+    b.innerHTML = lastCfg.other ? `<span>${nf(s.d / 1000, 2)} km<small>dal soggetto davanti</small></span><span>${nf(s.lift, 2)}°<small>sfondo sopra</small></span><span class="hide">${Math.round(Math.min(s.seenSubject, s.seenOther) * 100)}%<small>visibile</small></span><span class="bar"><i style="width:${Math.max(3, s.score * 100)}%"></i></span>` : `<span>${when(s.t, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}<small>ore ${when(s.t, { hour: '2-digit', minute: '2-digit' })}${lastCfg.body === 'Moon' ? `, luna ${Math.round(s.phase * 100)}%` : ''}${r.closed ? ', chiuso da edifici' : r.unchecked ? ', edifici da verificare' : ''}</small></span>
+      <span>${lastCfg.subject.kind === 'dir' ? nf(Math.abs(wrap(s.body.az - s.az))) + '°<small>dall’asse</small>' : lastCfg.mode === 'date' ? nf(s.sep, 2) + '°<small>di scarto</small>' : nf(s.d / 1000, 1) + ' km<small>di distanza</small>'}</span>
+      <span class="hide">${peak ? Math.round(s.seenBody * 100) + '%<small>disco visibile</small>' : nf(s.ratio) + '×<small>soggetto/astro</small>'}</span>
+      <span class="bar" title="Punteggio ${Math.round(s.score * 100)}"><i style="width:${Math.max(3, s.score * 100)}%"></i></span>`;
+    b.onclick = () => select(r, true);
+    $('list').append(b);
+  }
+}
+$('sort').addEventListener('change', renderList);
+
+function select(r, fit) {
+  current = r; renderList(); placeCamera(r.best.p); show(r.best, fit);
+}
+
+/* --- Shot details and overlays ------------------------------------- */
+function show(s, fit) {
+  shot = s; $('scrub').value = 0;
+  const wide = lastCfg.body === 'None' && !lastCfg.other;             // no event to hit: browse the whole day
+  $('scrub').min = wide ? -43200 : -1800; $('scrub').max = wide ? 43200 : 1800; $('scrub').step = wide ? 300 : 10;
+  recenter(); layers = null; polar = null;
+  overlay.clearLayers();
+  for (const q of lastCfg.subjects) if (q !== lastCfg.subject) L.polyline([[s.p.lat, s.p.lon], [q.lat, q.lon]], { color: '#0b5e68', weight: 2 }).addTo(overlay);
+  const subj = lastCfg.subject, far = destination(s.p, s.az, s.d * 1.5);
+  L.polyline([[s.p.lat, s.p.lon], [subj.lat, subj.lon]], { color: '#c23a12', weight: 3 }).addTo(overlay);
+  L.polyline([[subj.lat, subj.lon], [far.lat, far.lon]], { color: '#c23a12', weight: 2, dashArray: '4 7' }).addTo(overlay);
+  const locus = lastCfg.other ? results.map(q => q.best) : lastCfg.mode === 'spot' && current ? current.line : [];
+  for (const c of locus) {
+    L.circleMarker([c.p.lat, c.p.lon], { radius: 4 + 5 * c.score, color: '#0b2e33', weight: 1, fillColor: '#ff7043', fillOpacity: 0.25 + 0.75 * c.score })
+      .bindTooltip(`${lastCfg.other ? `sfondo sopra di ${nf(c.lift, 2)}°` : when(c.t, { hour: '2-digit', minute: '2-digit' })}, ${nf(c.d / 1000)} km${c.ratio ? `, ${nf(c.ratio)}×` : ''}`)
+      .on('click', e => { L.DomEvent.stop(e); placeCamera(c.p); show(c, false); }).addTo(overlay);
+  }
+  if (fit) map.fitBounds([[s.p.lat, s.p.lon], ...(lastCfg.other ? [subj] : lastCfg.subjects).map(q => [q.lat, q.lon])], { padding: [45, 45], maxZoom: 16 });
+  const c = `${s.p.lat.toFixed(5)},${s.p.lon.toFixed(5)}`;
+  $('links').innerHTML = `<a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${s.p.lat.toFixed(5)}&mlon=${s.p.lon.toFixed(5)}#map=17/${s.p.lat.toFixed(5)}/${s.p.lon.toFixed(5)}">OpenStreetMap</a>
+    <a target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${c}&heading=${s.az.toFixed(0)}">Street View (Google)</a><a target="_blank" rel="noopener" id="peak">PeakFinder</a><a target="_blank" rel="noopener" id="earth">Google Earth</a><button type="button" id="kml">Per Google Earth Pro (.kml)</button><button type="button" id="copy">Copia coordinate</button><button type="button" id="ics">Salva nel calendario</button>`;
+  $('ics').onclick = saveEvent; $('kml').onclick = saveKml;
+  $('copy').onclick = async () => { try { await navigator.clipboard.writeText(c); $('copy').textContent = 'Copiate'; } catch { $('copy').textContent = c; } };
+  update();
+}
+
+/** Horizontal, vertical and diagonal field of view in degrees. */
+function fieldOfView() {
+  const long = +$('sensor').value, short = long * 2 / 3, f = Math.max(5, +$('focal').value || 600), a = x => 2 * Math.atan(x / 2 / f) / DEG, p = $('orient').value === 'p';
+  return { w: a(p ? short : long), h: a(p ? long : short), diag: a(Math.hypot(long, short)), f, side: p ? short : long };
+}
+/** Angular box holding the listed subjects and the chosen body, for a shot s. */
+function extent(s, list = lastCfg.subjects) {
+  const box = { l: 0, r: 0, b: Infinity, t: -Infinity };
+  const add = (x, w, b, t) => { box.l = Math.min(box.l, x - w); box.r = Math.max(box.r, x + w); box.b = Math.min(box.b, b); box.t = Math.max(box.t, t); };
+  for (const q of list) {
+    const v = q === lastCfg.subject ? s : viewSubject(lastCfg, terrain, s.p, s.h, q);
+    if (!v.ang) { add(0, 0, v.back, v.back); continue; }
+    add(wrap(v.az - s.az), q.kind === 'peak' ? 0 : Math.atan(q.width / 2 / v.d) / DEG, v.ang.base, v.ang.top);
+  }
+  if (s.body && s.sep < Math.max(3, fieldOfView().w)) add(wrap(s.body.az - s.az), 0, s.body.alt, s.body.alt);
+  return box;
+}
+/** Aim the frame at the middle of what matters. */
+function recenter() {
+  const fov = fieldOfView(); let b = extent(shot), all = lastCfg.subjects.length > 1;
+  if (all && (b.r - b.l > fov.w || b.t - b.b > fov.h)) { b = extent(shot, [lastCfg.subject]); all = false; }     // too wide: aim at the main subject
+  view = { az: shot.az + (all ? (b.l + b.r) / 2 : 0), alt: (b.b + b.t) / 2 };
+  if (shot.body && shot.sep < fov.h) view.alt = Math.max(view.alt, shot.body.alt + 2.5 * shot.body.r - fov.h / 2);      // a tall subject must not push the disc out
+}
+$('recenter').addEventListener('click', () => { if (shot) { recenter(); update(); } });
+
+const skyName = alt => alt > 6 ? 'giorno' : alt > 0 ? 'sole basso' : alt > -6 ? 'crepuscolo civile' : alt > -12 ? 'crepuscolo nautico' : 'notte';
+const shotTitle = () => lastCfg.other ? `${lastCfg.other.name} dietro ${lastCfg.subject.name}` : lastCfg.subjects.map(q => q.name).join(', ')
+  + (lastCfg.body === 'None' ? '' : `, ${lastCfg.body === 'Sun' ? 'sole' : 'luna'} ${current?.event?.type === 'rise' ? 'al sorgere' : 'al tramonto'}`);
+
+/** Re-evaluate at the slider time and refresh text and picture. */
+function update() {
+  if (!shot) return;
+  const s = now = evaluate({ ...lastCfg, align: shot.align }, terrain, shot.p, shot.t + $('scrub').value * 1000), subj = lastCfg.subject, dir = subj.kind === 'dir';
+  s.views = lastCfg.subjects.map(q => viewSubject(lastCfg, terrain, s.p, s.h, q));
+  $('tlabel').textContent = when(s.t, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  $('stitle').textContent = shotTitle();
+  const fov = fieldOfView();
+  $('fov').textContent = `Campo di vista ${nf(fov.w, 2)}° × ${nf(fov.h, 2)}°, diagonale ${nf(fov.diag, 2)}°.` + (dir ? '' : ` Al soggetto: ${Math.round(2 * s.d * Math.tan(fov.w / 2 * DEG))} × ${Math.round(2 * s.d * Math.tan(fov.h / 2 * DEG))} m.`);
+  const facts = [['Fotocamera', `${s.p.lat.toFixed(5)}, ${s.p.lon.toFixed(5)}`], ['Quota terreno', s.ground === null ? 'ignota' : `${Math.round(s.ground)} m`], ['Punta verso', `${nf((view.az + 360) % 360)}°`]];
+  if (s.body) {
+    const later = bodyAt(lastCfg.body, new Date(s.t + MIN), { ...s.p, h: s.h }), slide = Math.abs(wrap(later.az - s.body.az)) * DEG * s.d;
+    facts.push(['Astro: azimut, altezza', `${nf(s.body.az)}°, ${nf(s.body.alt)}°`]);
+    if (dir) facts.push(['Distanza dall’asse', `${nf(Math.abs(wrap(s.body.az - s.az)))}°`]);
+    if (s.ratio) facts.push(['Soggetto / astro', `${nf(s.ratio)}×`]);
+    if (subj.kind === 'peak') facts.push(['Alla vetta l’astro copre', `${Math.round(s.metresPerBody)} m`]);
+    facts.push(['Astro sul sensore', `${nf(2 * fov.f * Math.tan(s.body.r * DEG))} mm`], ['Disco visibile', `${Math.round(s.seenBody * 100)}%`]);
+    if (!dir) facts.push(['Un minuto di ritardo', `${Math.round(slide)} m di lato`]);
+    if (lastCfg.body === 'Moon') facts.push(['Luna illuminata', `${Math.round(s.phase * 100)}%`]);
+  } else {
+    const side = wrap(s.sun.az - s.az), where = Math.abs(side) < 45 ? 'davanti (controluce)' : Math.abs(side) > 135 ? 'alle spalle' : side > 0 ? 'da destra' : 'da sinistra';
+    facts.push(['Sole: azimut, altezza', `${nf(s.sun.az)}°, ${nf(s.sun.alt)}°`]);
+    if (s.sun.alt > 0) facts.push(['Luce', where]);
+  }
+  if (lastCfg.other) {
+    const o = s.views[lastCfg.subjects.indexOf(lastCfg.other)];
+    facts.push(['Sfondo sopra il primo piano', `${nf(o.ang.top - s.ang.top, 2)}°`], ['10 m di lato spostano lo sfondo di', `${nf(10 * (1 - s.d / o.d))} m sul primo piano`]);
+  }
+  facts.push([dir ? 'Orizzonte' : 'Colline dietro', s.back < -80 ? 'nessun dato' : `${nf(s.back)}°`], ['Cielo', skyName(s.sun.alt)]);
+  $('facts').innerHTML = facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+
+  // One line per subject. Names come from the user or from OpenStreetMap: text only.
+  $('views').textContent = '';
+  if (!dir) s.views.forEach((v, i) => {
+    const p = document.createElement('p'), b = document.createElement('b'); b.textContent = `${i + 1}. ${v.s.name}: `;
+    const size = v.s.kind === 'peak' ? '' : `, appare ${nf(v.wide, 2)}° × ${nf(v.ang.top - v.ang.foot, 2)}°`;
+    const seen = v.seen > 0.98 ? 'vista libera' : v.seen > 0.02 ? `visibile al ${Math.round(v.seen * 100)}%, ${coveredBy(v)}` : coveredBy(v);
+    p.append(b, `${nf(v.d / 1000, v.d < 10000 ? 2 : 1)} km, azimut ${nf(v.az)}°${size}, cima a ${nf(v.ang.top, 2)}°, ${seen}.`); $('views').append(p);
+  });
+  const w = [], main = +$('scrub').value === 0, box = extent(s), fit = Math.min(fov.f * Math.tan(fov.w / 2 * DEG) / Math.tan(Math.max(0.05, (box.r - box.l) * 0.55) * DEG), fov.f * Math.tan(fov.h / 2 * DEG) / Math.tan(Math.max(0.05, (box.t - box.b) * 0.55) * DEG));
+  if (lastCfg.other && current && Math.abs(current.best.lift - lastCfg.lift) > 0.2 && current === ordered()[0]) w.push(`Entro ${nf(lastCfg.dmax)} km nessun posto visibile dà ${nf(lastCfg.lift)}°: il più vicino al richiesto è ${nf(current.best.lift, 2)}°.`);
+  if (s.ground === null) w.push('Quote del terreno non disponibili qui: altezze e colline sono ignorate.');
+  if (lastCfg.subjects.length > 1 && (box.r - box.l > fov.w || box.t - box.b > fov.h)) w.push(box.r - box.l > 150 ? 'I soggetti sono in direzioni opposte: non entrano nella stessa foto.' : `Non entra tutto nell’inquadratura: serve una focale di ${Math.floor(fit)} mm o meno.`);
+  if (s.ratio && lastCfg.mode === 'spot' && Math.abs(Math.log(s.ratio / lastCfg.ratio)) > 0.2) w.push(`Rapporto chiesto ${nf(lastCfg.ratio)}×, qui è ${nf(s.ratio)}×: in questo giorno è il compromesso con il punteggio più alto, in genere a causa di colline o edifici.`);
+  if (s.body) {
+    if (s.seenBody < 0.1) w.push('L’astro è quasi o del tutto nascosto in questo istante.');
+    if (Math.max(s.front, s.back) > s.body.lower) w.push('Il bordo basso dell’astro è coperto dal terreno o dagli edifici.');
+    if (s.contrast < 0.5) w.push('Il soggetto sta soprattutto contro le colline, non contro il cielo.');
+    if (!dir && s.sep > 1.5 * s.body.r && main) w.push(`Da qui l’astro passa a ${nf(s.sep, 2)}° dal punto scelto.`);
+    if (lastCfg.body === 'Moon' && (s.phase < 0.12 || s.sun.alt > 6)) w.push(s.sun.alt > 6 ? 'Luna in pieno giorno: poco contrasto.' : 'Falce molto sottile: difficile da vedere bassa sull’orizzonte.');
+  }
+  $('warn').textContent = w.join(' ');
+  if ($('earth')) $('earth').href = earthLink(s);
+  $('peak').href = peakLink(s); $('pass').textContent = passages(s);
+  draw(s); drawProfile(s); drawWedge(s); loadFrame(s);
+}
+
+/** Framed sector, and the directions of Sun and Moon when they are up, on the map. */
+function drawWedge(s) {
+  wedge.clearLayers();
+  const half = fieldOfView().w / 2, d = lastCfg.subject.kind === 'dir' ? 5000 : Math.max(s.d, ...(lastCfg.other ? [inverse(s.p, lastCfg.other).d] : [])) * 1.1, ll = q => [q.lat, q.lon], pts = [[s.p.lat, s.p.lon]];
+  for (let k = 0; k <= 16; k++) pts.push(ll(destination(s.p, view.az - half + half * k / 8, d)));
+  L.polygon(pts, { color: '#0b5e68', weight: 1, fillColor: '#ff7043', fillOpacity: 0.16, interactive: false }).addTo(wedge);
+  const place = { ...s.p, h: s.h }, date = new Date(s.t);
+  for (const [name, color] of [['Sun', '#e08a00'], ['Moon', '#4a5fa8']]) { const b = bodyAt(name, date, place); if (b.alt > -1) L.polyline([pts[0], ll(destination(s.p, b.az, d * 0.8))], { color, weight: 2, dashArray: '2 6', interactive: false }).addTo(wedge); }
+}
+
+/** Tiles seen in the frame, nearest first, then a redraw when they arrive. */
+let frameJob = 0;
+async function loadFrame(s) {
+  if (!$('houses').checked) { $('stock').textContent = ''; return; }
+  const half = Math.min(80, fieldOfView().w * 0.55), limit = Math.min(12000, Math.max(3000, lastCfg.subject.kind === 'dir' ? 5000 : s.d * 1.3)), keys = new Set();
+  for (let d = 0; d <= limit; d += 400) for (let k = -4; k <= 4; k++) keys.add(Buildings.tileOf(destination(s.p, view.az + half * k / 4, d)));
+  const wanted = [...keys].slice(0, 60);
+  if (wanted.every(k => buildings.tiles.get(k)?.ok)) return;
+  const mine = ++frameJob, first = s.p;
+  $('stock').textContent = 'Carico gli edifici dell’inquadratura…';
+  await buildings.load(wanted, 60);
+  if (mine !== frameJob || !now || now.p !== first) return;
+  if (!wanted.some(k => buildings.tiles.get(k)?.ok)) { $('stock').textContent = 'Gli edifici non si caricano: l’immagine mostra solo terreno e soggetti.'; return; }
+  $('stock').textContent = ''; polar = null; draw(now);
+}
+
+/** Buildings of the loaded tiles in polar coordinates from the camera, far to near. */
+let polar = null;
+function housesInFrame(s) {
+  const span = fieldOfView().w / 2 + 1, key = [s.p.lat, s.p.lon, buildings.cells.size, Math.round(view.az * 2), span, $('clutter').value].join();
+  if (polar?.key === key) return polar.list;
+  const list = [], seen = new Set(), assumed = +$('clutter').value || 0;
+  for (const tile of buildings.tiles.values()) for (const b of tile.list) {
+    const c = inverse(s.p, b); if (c.d > 13000) continue;
+    const size = Math.hypot((b.n - b.s) * 111000, (b.e - b.w) * 111000 * Math.cos(b.lat * DEG)) / 2;
+    if (Math.abs(wrap(c.az - view.az)) > span + (c.d > size ? Math.asin(size / c.d) / DEG : 180) + 1) continue;
+    if (c.d < size && Buildings.contains(b, s.p)) continue;
+    const id = `${b.lat.toFixed(6)},${b.lon.toFixed(6)},${b.height}`; if (seen.has(id)) continue; seen.add(id);
+    const g = Buildings.groundOf(b, terrain); if (g === null) continue;
+    const pts = b.pts.map(q => { const v = inverse(s.p, q); return { az: wrap(v.az - view.az), d: Math.max(1, v.d) }; });
+    if (pts.some(q => Math.abs(q.az) > 88)) continue;                    // beside or behind the camera
+    const top = g + (b.known ? b.height : assumed), low = g + b.min;
+    list.push({ b, pts, top, low, d: Math.min(...pts.map(q => q.d)), mid: c.d, own: Buildings.ofSubject(b, lastCfg.subjects) });
+  }
+  list.sort((a, b) => b.mid - a.mid);
+  polar = { key, list };
+  return list;
+}
+
+/** Camera of the current frame for Google Earth: axis azimuth, altitude angle and field of view. */
+function earthLink(s) {
+  // Earth's address names the point looked at, the distance from it, field of view, heading and tilt (90 = horizontal).
+  const d = Math.max(200, lastCfg.subject.kind === 'dir' ? 1000 : s.d), q = destination(s.p, view.az, d * Math.cos(view.alt * DEG)), a = s.h + d * Math.sin(view.alt * DEG);
+  return `https://earth.google.com/web/@${q.lat.toFixed(7)},${q.lon.toFixed(7)},${a.toFixed(2)}a,${d.toFixed(2)}d,${fieldOfView().h.toFixed(3)}y,${((view.az + 360) % 360).toFixed(4)}h,${(90 + view.alt).toFixed(4)}t,0r`;
+}
+/** PeakFinder at the camera, with aim, date and field of view. It accepts fields from 8 to 90 degrees only. */
+function peakLink(s) {
+  const fov = fieldOfView(), q = { lat: s.p.lat.toFixed(5), lng: s.p.lon.toFixed(5), ele: Math.round(s.h - EYE), azi: ((view.az + 360) % 360).toFixed(2), alt: clamp(view.alt, -25, 25).toFixed(1), fov: clamp(fov.w, 8, 90).toFixed(1), date: new Date(s.t).toISOString().replace(/\.\d+/, ''), name: 'Fotocamera' };
+  if (s.ang) { q.teleazi = s.az.toFixed(2); q.telealt = s.ang.top.toFixed(2); }        // telescope on the subject
+  return 'https://www.peakfinder.com/?' + Object.entries(q).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+}
+function download(text, type, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+/** KML with an exact <Camera>: position, heading, tilt above the horizon and horizontal field of view. */
+function saveKml() {
+  if (!now) return;
+  const s = now, x = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), stamp = new Date(s.t).toISOString();
+  const cam = `<Camera><gx:TimeStamp><when>${stamp}</when></gx:TimeStamp><gx:ViewerOptions><gx:option name="sunlight" enabled="1"/></gx:ViewerOptions><longitude>${s.p.lon}</longitude><latitude>${s.p.lat}</latitude><altitude>${s.h.toFixed(2)}</altitude><heading>${((view.az + 360) % 360).toFixed(4)}</heading><tilt>${(90 + view.alt).toFixed(4)}</tilt><roll>0</roll><altitudeMode>absolute</altitudeMode><gx:horizFov>${fieldOfView().w.toFixed(4)}</gx:horizFov></Camera>`;
+  const marks = lastCfg.subjects.map(q => `<Placemark><name>${x(q.name)}</name><visibility>0</visibility><Point><coordinates>${q.lon},${q.lat}</coordinates></Point></Placemark>`).join('');
+  download(`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2"><Document><name>${x(shotTitle())}</name>${cam}<Placemark><name>Fotocamera</name>${cam}<Point><coordinates>${s.p.lon},${s.p.lat}</coordinates></Point></Placemark>${marks}</Document></kml>`,
+    'application/vnd.google-earth.kml+xml', `foto-${isoDay(new Date(s.t))}.kml`);
+}
+
+/** Offer the shot as an iCalendar file, which every calendar program imports. */
+function saveEvent() {
+  if (!now) return;
+  const s = now, utc = t => new Date(t).toISOString().replace(/[-:]|\.\d{3}/g, ''), c = `${s.p.lat.toFixed(5)}, ${s.p.lon.toFixed(5)}`, fov = fieldOfView();
+  const map = `https://www.openstreetmap.org/?mlat=${s.p.lat.toFixed(5)}&mlon=${s.p.lon.toFixed(5)}#map=17/${s.p.lat.toFixed(5)}/${s.p.lon.toFixed(5)}`;
+  const text = [`Scatto alle ${when(s.t, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`, `Fotocamera: ${c}, quota ${Math.round(s.h - EYE)} m`, `Punta verso ${nf((view.az + 360) % 360)}°`,
+    `Focale ${fov.f} mm, campo ${nf(fov.w, 2)}° × ${nf(fov.h, 2)}°`, ...(s.body ? [`${lastCfg.body === 'Sun' ? 'Sole' : 'Luna'}: azimut ${nf(s.body.az)}°, altezza ${nf(s.body.alt)}°`] : []),
+    ...[...$('views').children].map(p => p.textContent), $('warn').textContent, map].filter(Boolean).join('\n');
+  const esc = v => v.replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
+  // Lines longer than 75 bytes must be folded; accented letters count as two or more.
+  const fold = line => { let out = '', n = 0; for (const ch of line) { const k = new TextEncoder().encode(ch).length; if (n + k > 73) { out += '\r\n '; n = 1; } out += ch; n += k; } return out; };
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Allinea//IT', 'BEGIN:VEVENT', `UID:${s.t.toFixed(0)}-${s.p.lat.toFixed(5)}-${s.p.lon.toFixed(5)}@allinea`, `DTSTAMP:${utc(Date.now())}`,
+    `DTSTART:${utc(s.t)}`, `DTEND:${utc(s.t + 30 * MIN)}`, `SUMMARY:${esc('Foto: ' + shotTitle())}`, `LOCATION:${esc(c)}`, `GEO:${s.p.lat.toFixed(5)};${s.p.lon.toFixed(5)}`, `DESCRIPTION:${esc(text)}`,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Foto', 'TRIGGER:-PT1H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
+  download(ics, 'text/calendar', `foto-${isoDay(new Date(s.t))}.ics`);
+}
+
+/* --- Simulated frame ----------------------------------------------- */
+const canvas = $('sim'), g = canvas.getContext('2d');
+/** Text size in canvas pixels that reads as at least 12 px on this screen. */
+const textSize = (c, size) => Math.max(size, 12 * c.width / Math.max(200, c.clientWidth));
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), rgb = c => `rgb(${c.map(Math.round)})`;
+/** Sky colours [zenith, horizon] keyed by Sun altitude. */
+const SKY = [[-14, [8, 13, 28], [16, 26, 44]], [-7, [22, 40, 78], [96, 84, 104]], [-2, [58, 84, 128], [232, 138, 92]], [2, [98, 136, 172], [250, 186, 116]], [10, [84, 142, 200], [196, 218, 230]]];
+function skyAt(alt) {
+  if (alt <= SKY[0][0]) return SKY[0].slice(1);
+  for (let i = 1; i < SKY.length; i++) if (alt <= SKY[i][0]) {
+    const t = (alt - SKY[i - 1][0]) / (SKY[i][0] - SKY[i - 1][0]);
+    return [mix(SKY[i - 1][1], SKY[i][1], t), mix(SKY[i - 1][2], SKY[i][2], t)];
+  }
+  return SKY[SKY.length - 1].slice(1);
+}
+function clearSim() {
+  const c = $('prof'); c.getContext('2d').clearRect(0, 0, c.width, c.height);
+  g.fillStyle = '#0b1f22'; g.fillRect(0, 0, canvas.width, canvas.height); $('facts').innerHTML = $('views').innerHTML = $('links').innerHTML = $('warn').textContent = $('fov').textContent = $('stock').textContent = $('pass').textContent = ''; wedge.clearLayers(); $('tlabel').textContent = 'Ora'; }
+
+/** Terrain skyline per distance band. Columns sit at fixed azimuths and are cached, so panning is cheap. */
+function skylines(s, pxDeg, W) {
+  const D = s.d, far = lastCfg.far, stepAz = 4 / pxDeg;
+  let edges = lastCfg.subject.kind === 'dir' ? [60, 1500, 5000, 15000, far] : [40, D * 0.45, Math.max(D * 2.2, D + 3000), Math.max(D * 5, D + 10000), far];
+  for (const v of s.views) if (v.s.kind !== 'dir') edges.push(v.s.kind === 'peak' ? v.d * 1.08 : v.d);   // a subject hides what is behind it
+  if (s.houses) for (let d = 60; d < 13000; d *= 1.35) edges.push(Math.round(d));      // finer layers, so that hills and houses hide each other
+  edges = [...new Set(edges.filter(e => e >= 40 && e <= far))].sort((a, b) => a - b);
+  const key = [s.p.lat, s.p.lon, pxDeg, edges].join();
+  if (!layers || layers.key !== key) layers = { key, edges, stepAz, cache: new Map() };
+  layers.cols = [];
+  for (let k = Math.floor((view.az - W / 2 / pxDeg) / stepAz); k * stepAz <= view.az + W / 2 / pxDeg + stepAz; k++) {
+    let col = layers.cache.get(k);
+    if (!col) {
+      col = new Array(edges.length - 1).fill(-90);
+      const az = k * stepAz; let b = 0;
+      for (let d = edges[0]; d < edges[edges.length - 1]; d += Math.max(25, d * 0.005)) {
+        while (d >= edges[b + 1]) b++;
+        const q = destination(s.p, az, d), h = terrain.at(q.lat, q.lon);
+        if (h !== null) col[b] = Math.max(col[b], elevAngle(s.h, h, d));
+      }
+      layers.cache.set(k, col);
+    }
+    layers.cols.push([k * stepAz, col]);
+  }
+  return layers;
+}
+
+/** Subject silhouette. X maps metres from the axis, Y metres from the ground. */
+function silhouette(kind, s, X, Y, outline) {
+  const w = s.width / 2, b = s.base, t = s.top, box = (x, y0, y1) => g.rect(X(-x), Y(y1), X(x) - X(-x), Y(y0) - Y(y1));
+  g.beginPath();
+  if (kind === 'dome') {
+    const lb = b + (t - b) * 0.59;                       // foot of the lantern
+    box(w * 1.7, 0, b * 0.62); box(w * 0.96, 0, b);
+    g.moveTo(X(-w), Y(b)); g.bezierCurveTo(X(-w * 0.97), Y(b + (lb - b) * 0.55), X(-w * 0.55), Y(b + (lb - b) * 0.92), X(-w * 0.13), Y(lb));
+    g.lineTo(X(w * 0.13), Y(lb)); g.bezierCurveTo(X(w * 0.55), Y(b + (lb - b) * 0.92), X(w * 0.97), Y(b + (lb - b) * 0.55), X(w), Y(b)); g.closePath();
+    const lt = lb + (t - lb) * 0.62; box(w * 0.09, lb, lt);
+    g.moveTo(X(-w * 0.11), Y(lt)); g.lineTo(X(0), Y(t)); g.lineTo(X(w * 0.11), Y(lt)); g.closePath();
+  } else if (kind === 'spire') {
+    const m = b + (t - b) * 0.42;
+    box(w, 0, b); g.moveTo(X(-w), Y(b)); g.quadraticCurveTo(X(-w * 0.8), Y(m * 0.95), X(-w * 0.2), Y(m)); g.lineTo(X(-w * 0.12), Y(m + (t - m) * 0.3));
+    g.lineTo(X(0), Y(t)); g.lineTo(X(w * 0.12), Y(m + (t - m) * 0.3)); g.lineTo(X(w * 0.2), Y(m)); g.quadraticCurveTo(X(w * 0.8), Y(m * 0.95), X(w), Y(b)); g.closePath();
+  } else if (kind === 'town') {
+    // Generic roofs, always the same for a given width
+    const n = Math.max(6, Math.min(40, Math.round(s.width / 14))), u = s.width / n;
+    for (let i = 0; i < n; i++) {
+      const k = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1, y = t * (0.45 + 0.35 * k), x0 = -w + i * u;
+      g.moveTo(X(x0), Y(-t)); g.lineTo(X(x0), Y(y)); g.lineTo(X(x0 + u / 2), Y(y + t * 0.15)); g.lineTo(X(x0 + u), Y(y)); g.lineTo(X(x0 + u), Y(-t)); g.closePath();
+    }
+    g.rect(X(u * 0.3), Y(t), X(u * 0.3 + 6) - X(u * 0.3), Y(0) - Y(t));      // bell tower
+  } else if (kind === 'tower') {
+    box(w, 0, t * 0.9); box(w * 1.2, t * 0.84, t * 0.91); box(w * 0.7, t * 0.9, t);
+    if (b > 0) box(w * 4, 0, b);
+  } else box(w, 0, t);
+  if (outline) { g.save(); g.strokeStyle = outline; g.lineWidth = 2.5; g.stroke(); g.restore(); }        // under the fill: only the outer edge shows
+  g.fill('nonzero');
+}
+
+/** Draw the Sun or the Moon; `moon` carries phase and bright limb direction. */
+function drawBody(name, b, x, y, pxDeg, moon) {
+  // Body, flattened by differential refraction
+  const bx = x(b.az), by = y((b.upper + b.lower) / 2), rx = b.r * pxDeg, ry = (b.upper - b.lower) / 2 * pxDeg;
+  if (Math.abs(bx) > 4000 || Math.abs(by) > 4000) return;
+  g.save(); g.translate(bx, by);
+  if (name === 'Sun') {
+    const glow = g.createRadialGradient(0, 0, rx * 0.9, 0, 0, rx * 4);
+    glow.addColorStop(0, 'rgba(255,214,140,.55)'); glow.addColorStop(1, 'rgba(255,190,110,0)');
+    g.fillStyle = glow; g.fillRect(-rx * 4, -rx * 4, rx * 8, rx * 8);
+    g.fillStyle = rgb(mix([255, 122, 52], [255, 240, 190], clamp(b.alt / 6, 0, 1)));
+    g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.fill();
+  } else {
+    g.scale(1, ry / rx); g.rotate(Math.atan2(-Math.cos(moon.limb), Math.sin(moon.limb)));   // +x now points to the bright limb
+    g.fillStyle = 'rgba(210,215,225,.10)'; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill();
+    g.fillStyle = rgb(mix([242, 190, 130], [246, 240, 222], clamp(b.alt / 8, 0, 1)));
+    g.beginPath(); g.arc(0, 0, rx, -Math.PI / 2, Math.PI / 2);
+    g.ellipse(0, 0, Math.abs(1 - 2 * moon.phase) * rx, rx, 0, Math.PI / 2, -Math.PI / 2, moon.phase < 0.5); g.fill();
+  }
+  g.restore();
+}
+
+/** Sun and Moon every 4 minutes for 25 hours around the shot, seen from the camera. */
+let tracks = null;
+function skyTracks(s) {
+  const mid = Math.round(s.t / 36e5) * 36e5, key = [s.p.lat, s.p.lon, mid].join();
+  if (tracks?.key !== key) {
+    tracks = { key };
+    for (const name of ['Sun', 'Moon']) { tracks[name] = []; for (let t = mid - 12.5 * 36e5; t <= mid + 12.5 * 36e5; t += 4 * MIN) tracks[name].push({ t, ...bodyAt(name, new Date(t), { ...s.p, h: s.h }) }); }
+  }
+  return tracks;
+}
+/** Paths of Sun and Moon with clock times. `over` draws them faintly on top of the ground. */
+function drawTracks(s, x, y, pxDeg, W, H, over) {
+  const all = skyTracks(s);
+  for (const name of ['Sun', 'Moon']) {
+    const col = name === 'Sun' ? '#ffd9a0' : '#cfe0ff', list = all[name], seen = b => Math.abs(wrap(b.az - view.az)) < 70 && b.alt > -4;
+    g.save(); g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 2; g.globalAlpha = over ? 0.45 : 0.9; if (over) g.setLineDash([5, 9]);
+    g.beginPath();
+    for (let i = 1; i < list.length; i++) if (seen(list[i]) && seen(list[i - 1])) { g.moveTo(x(list[i - 1].az), y(list[i - 1].alt)); g.lineTo(x(list[i].az), y(list[i].alt)); }
+    g.stroke(); g.setLineDash([]);
+    if (over) {
+      // Clock marks, spaced so that labels do not touch
+      const speed = pxDeg * 0.25, every = [1, 2, 5, 10, 15, 30, 60, 120].find(k => k * speed > 4.7 * textSize(canvas, 20)) || 120, size = textSize(canvas, 20);
+      g.font = `${size}px Barlow, sans-serif`; g.textAlign = 'left'; g.globalAlpha = 1;
+      for (let t = Math.ceil(list[0].t / (every * MIN)) * every * MIN; t < list[list.length - 1].t; t += every * MIN) {
+        const k = (t - list[0].t) / (4 * MIN), a = list[Math.floor(k)], b = list[Math.floor(k) + 1]; if (!b || !seen(a) || !seen(b)) continue;
+        const u = k % 1, px = x(a.az + u * wrap(b.az - a.az)), py = y(a.alt + u * (b.alt - a.alt));
+        if (px < 0 || px > W - 3 * size || py < 20 || py > H - 5) continue;
+        g.beginPath(); g.arc(px, py, 4, 0, 7); g.fill();
+        const label = new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); 
+        g.fillStyle = 'rgba(8,18,20,.6)'; g.fillRect(px + 7, py - size - 5, g.measureText(label).width + 8, size + 5); g.fillStyle = '#fff'; g.fillText(label, px + 11, py - 6); g.fillStyle = col;
+      }
+    }
+    g.restore();
+  }
+}
+/** When Sun and Moon come closest to the middle of the frame, within 12 hours of the shot. */
+function passages(s) {
+  const all = skyTracks(s);
+  return ['Sun', 'Moon'].map(name => {
+    let best = null; const list = all[name];
+    const v = b => [wrap(b.az - view.az) * Math.cos(view.alt * DEG), b.alt - view.alt];
+    for (let i = 1; i < list.length; i++) {
+      const a = v(list[i - 1]), b = v(list[i]); if (Math.abs(b[0] - a[0]) > 20) continue;
+      const e = [b[0] - a[0], b[1] - a[1]], u = clamp(-(a[0] * e[0] + a[1] * e[1]) / (e[0] ** 2 + e[1] ** 2 || 1), 0, 1), q = Math.hypot(a[0] + u * e[0], a[1] + u * e[1]);
+      if (!best || q < best.q) best = { q, t: list[i - 1].t + u * 4 * MIN };
+    }
+    return `${name === 'Sun' ? 'Sole' : 'Luna'}: passa a ${nf(best.q)}° dal centro dell’inquadratura, ${when(best.t, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}.`;
+  }).join(' ');
+}
+
+function draw(s) {
+  const portrait = $('orient').value === 'p', W = portrait ? 800 : 1200, H = portrait ? 1200 : 800;
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; layers = null; }
+  canvas.style.maxHeight = portrait ? '75vh' : ''; canvas.style.width = portrait ? 'auto' : '100%';
+  const pxDeg = W / fieldOfView().w;
+  const x = az => W / 2 + wrap(az - view.az) * pxDeg, y = alt => H / 2 - (alt - view.alt) * pxDeg;
+  const [top, low] = skyAt(s.sun.alt), sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, rgb(mix(low, top, clamp(H / pxDeg / 14, 0.25, 1)))); sky.addColorStop(1, rgb(low));
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+
+  if ($('paths').checked) drawTracks(s, x, y, pxDeg, W, H, false);
+  const other = name => name === lastCfg.body ? s.body : bodyAt(name, new Date(s.t), { ...s.p, h: s.h });
+  const moonNow = other('Moon');
+  drawBody('Moon', moonNow, x, y, pxDeg, { phase: Astronomy.Illumination('Moon', new Date(s.t)).phase_fraction, limb: brightLimb(moonNow, s.sun) });
+  drawBody('Sun', s.sun, x, y, pxDeg);
+
+  // Terrain, far to near, with the subject at its own distance
+  const houses = $('houses').checked ? housesInFrame(s) : []; s.houses = houses.length;
+  skylines(s, pxDeg, W);
+  // Front light by day, silhouettes when backlit or in the dark
+  const day = clamp((s.sun.alt + 1) / 10, 0, 1) * (0.25 + 0.75 * (1 - Math.cos(wrap(s.sun.az - view.az) * DEG)) / 2);
+  const dark = mix([10, 20, 24], low, 0.06), land = mix(dark, [84, 104, 72], day), wall = mix(dark, [205, 172, 134], day);
+  const haze = (c, d) => rgb(mix(c, low, clamp(1 - Math.exp(-d / 30000), 0, 0.75))), { edges, cols } = layers;
+  // Real houses replace the generic roofs of a village subject
+  const near = v => houses.filter(q => q.own && inverse(q.b, v.s).d < v.s.width * 0.75).length;
+  const generic = new Set(s.views.filter(v => v.s.kind === 'town' && near(v) >= 5));
+  const queue = houses.filter(q => !q.own || [...generic].some(v => inverse(q.b, v.s).d < v.s.width * 0.75));
+  const sunUp = clamp((s.sun.alt + 1) / 8, 0, 1), ambient = 0.12 + 0.33 * clamp((s.sun.alt + 4) / 12, 0, 1);
+  const house = q => {
+    const Y = (h, d) => y(elevAngle(s.h, h, d)), X = a => x(view.az + a), n = q.pts.length, tall = Y(q.low, q.mid) - Y(q.top, q.mid);
+    if (tall < 0.6) return;
+    // Walls, far to near; each one is lit according to its direction
+    const walls = q.pts.map((a, i) => { const b = q.pts[(i + 1) % n], A = q.b.pts[i], B = q.b.pts[(i + 1) % n]; return { a, b, A, B, d: (a.d + b.d) / 2 }; }).sort((u, v) => v.d - u.d);
+    for (const w of walls) {
+      const k = Math.cos(q.b.lat * DEG), along = Math.atan2((w.B.lon - w.A.lon) * k, w.B.lat - w.A.lat) / DEG;      // outward normal is 90 degrees to the left of a clockwise outline
+      const light = clamp(ambient + 0.75 * sunUp * Math.max(0, Math.cos(wrap(along - 90 - s.sun.az) * DEG)) * Math.cos(Math.max(0, s.sun.alt) * DEG), 0, 1);
+      g.fillStyle = haze(mix(dark, [226, 198, 160], light), w.d);
+      g.beginPath(); g.moveTo(X(w.a.az), Y(q.low, w.a.d)); g.lineTo(X(w.a.az), Y(q.top, w.a.d)); g.lineTo(X(w.b.az), Y(q.top, w.b.d)); g.lineTo(X(w.b.az), Y(q.low, w.b.d)); g.closePath(); g.fill();
+      if (tall > 5) { g.strokeStyle = haze(dark, w.d); g.globalAlpha = 0.4; g.lineWidth = 1; g.beginPath(); g.moveTo(X(w.a.az), Y(q.top, w.a.d)); g.lineTo(X(w.b.az), Y(q.top, w.b.d)); g.stroke(); g.globalAlpha = 1; }
+    }
+    if (s.h <= q.top) return;                    // the roof shows only from above
+    g.fillStyle = haze(mix(dark, [184, 104, 74], clamp(ambient + 0.6 * sunUp, 0, 1)), q.mid);
+    g.beginPath(); q.pts.forEach((a, i) => g[i ? 'lineTo' : 'moveTo'](X(a.az), Y(q.top, a.d))); g.closePath(); g.fill();
+  };
+  if (houses.length) {
+    const half = fieldOfView().w / 2, inFrame = houses.filter(q => q.pts.some(a => Math.abs(a.az) < half)), known = inFrame.filter(q => q.b.known).length;
+    $('stock').textContent = `Edifici nel campo, anche nascosti: ${inFrame.length.toLocaleString('it-IT')}. Con altezza registrata: ${known.toLocaleString('it-IT')} (${Math.round(100 * known / Math.max(1, inFrame.length))}%). Agli altri assegno ${nf(+$('clutter').value || 0, 0)} m.`;
+  } else if ($('houses').checked && !/Carico|non si/.test($('stock').textContent)) $('stock').textContent = 'Nessun edificio registrato nel campo.';
+  const standing = s.views.filter(v => !['peak', 'dir'].includes(v.s.kind) && !generic.has(v)).sort((a, b) => b.d - a.d);
+  const stand = v => {
+    g.fillStyle = haze(wall, v.d);
+    silhouette(v.s.kind, v.s, m => x(v.az) + m / v.d / DEG * pxDeg, m => y(elevAngle(s.h, v.s.ground + m, v.d)),
+      s.views.length > 1 ? rgb(mix(wall, low, 0.45)) : null);
+  };
+  /** Draw, far to near, subjects and houses beyond distance d. */
+  const flush = d => {
+    for (;;) {
+      const a = standing[0]?.d ?? -1, b = queue[0]?.mid ?? -1;
+      if (Math.max(a, b) < d) return;
+      if (a >= b) stand(standing.shift()); else house(queue.shift());
+    }
+  };
+  for (let i = edges.length - 2; i >= 0; i--) {
+    flush(edges[i + 1] * 0.9999);
+    g.fillStyle = haze(land, Math.sqrt(edges[i] * edges[i + 1]));
+    g.beginPath(); g.moveTo(-20, H + 5);
+    for (const [az, c] of cols) g.lineTo(x(az), Math.min(H + 5, y(c[i])));
+    g.lineTo(W + 20, H + 5); g.fill();
+    // Fine line along a ridge that stands out against something farther, so relief reads at night too
+    g.strokeStyle = s.sun.alt < -3 ? 'rgba(170,190,205,.55)' : 'rgba(20,30,34,.35)'; g.lineWidth = 1.5; g.beginPath();
+    let on = false;
+    for (const [az, c] of cols) {
+      let far = -90; for (let k = i + 1; k < c.length; k++) far = Math.max(far, c[k]);
+      const show = c[i] > -89 && (far > c[i] + 0.12 || far <= c[i]);
+      if (show) g[on ? 'lineTo' : 'moveTo'](x(az), y(c[i]));
+      on = show;
+    }
+    g.stroke();
+  }
+  flush(0);
+  if ($('paths').checked) drawTracks(s, x, y, pxDeg, W, H, true);
+  if (!$('names').checked || s.views.length < 2) return;            // a lone subject needs no label
+  const size = textSize(canvas, 24); g.font = `${size}px Barlow, sans-serif`; g.textAlign = 'center'; g.lineWidth = 5; g.lineJoin = 'round';
+  const placed = [];
+  for (const v of s.views) {
+    if (!v.ang) continue;
+    const px = x(v.az), half = g.measureText(v.s.name).width / 2; let py = y(v.ang.top) - 14;
+    if (px < 0 || px > W || py > H) continue;
+    while (placed.some(q => Math.abs(q.y - py) < size * 1.15 && Math.abs(q.x - px) < q.half + half)) py -= size * 1.25;     // keep labels apart
+    py = Math.max(size * 1.15, py); placed.push({ x: px, y: py, half });
+    g.strokeStyle = 'rgba(8,18,20,.75)'; g.strokeText(v.s.name, clamp(px, half + 6, W - half - 6), py); g.fillStyle = v.seen > 0.02 ? '#fff' : '#ffb9a0'; g.fillText(v.s.name, clamp(px, half + 6, W - half - 6), py);
+    if (v.s.kind === 'peak') { g.beginPath(); g.arc(px, y(v.ang.top), 5, 0, 7); g.fill(); }
+  }
+}
+
+// Drag the picture to aim elsewhere.
+{
+  let from = null;
+  canvas.addEventListener('pointerdown', e => { if (shot) { from = { x: e.clientX, y: e.clientY, ...view }; canvas.setPointerCapture(e.pointerId); } });
+  canvas.addEventListener('pointermove', e => {
+    if (!from) return;
+    const k = fieldOfView().w / canvas.clientWidth;
+    view = { az: from.az - (e.clientX - from.x) * k, alt: clamp(from.alt + (e.clientY - from.y) * k, -60, 60) };
+    draw(now);
+  });
+  for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => { if (from) { from = null; update(); } });
+}
+
+/** Section along the line of sight. Heights are lowered by Earth curvature (with
+ *  refraction), so that light rays are straight lines in the picture. */
+function drawProfile(s) {
+  const c = $('prof'), p = c.getContext('2d'), W = c.width, H = c.height;
+  const size = textSize(c, 22), L0 = size * 4.6, near = s.views.filter(v => v.ang && Math.abs(wrap(v.az - s.az)) < 1), xMax = lastCfg.other || !s.body ? Math.min(lastCfg.far, Math.max(...s.views.map(v => v.ang ? v.d * 1.15 : 3000), 1000)) : Math.min(lastCfg.far, Math.max(s.d * 3.5, s.d + 12000)), drop = d => (1 - K_REFRACTION) * d * d / (2 * EARTH_R), pts = [];
+  for (let i = 0; i <= 500; i++) {
+    const d = xMax * i / 500, q = destination(s.p, s.az, d), h = terrain.at(q.lat, q.lon);
+    if (h !== null) pts.push([d, h - drop(d)]);
+  }
+  p.fillStyle = '#0b1f22'; p.fillRect(0, 0, W, H);
+  if (pts.length < 2) return;
+  const topH = Math.max(s.h, ...near.map(v => heights(v.s).top - drop(v.d))), end = s.body ? s.h + xMax * Math.tan(s.body.alt * DEG) : topH;
+  const hs = pts.map(q => q[1]), lo = Math.min(...hs, s.h) - 20, hi = Math.max(...hs, topH, Math.min(end, Math.max(...hs, topH) * 1.6)) + 40;
+  const X = d => L0 + (W - L0 - 15) * d / xMax, Y = h => H - 45 - (H - 75) * (h - lo) / (hi - lo);
+  p.save(); p.beginPath(); p.rect(L0, 0, W - L0, H - 45); p.clip();
+  // Beam between the lower and upper limb
+  if (s.body) {
+  p.fillStyle = lastCfg.body === 'Sun' ? 'rgba(255,150,80,.45)' : 'rgba(239,230,200,.4)'; p.beginPath(); p.moveTo(X(0), Y(s.h));
+  for (const a of [s.body.lower, s.body.upper]) p.lineTo(X(xMax), Y(s.h + xMax * Math.tan(a * DEG)));
+  p.fill();
+  }
+  // Lines of sight to the tops
+  p.lineWidth = 2; for (const v of near) { p.strokeStyle = v.seen > 0.02 ? '#efe6c8' : '#ff7043'; p.beginPath(); p.moveTo(X(0), Y(s.h)); p.lineTo(X(v.d), Y(heights(v.s).top - drop(v.d))); p.stroke(); }
+  p.fillStyle = '#4d6b5a'; p.beginPath(); p.moveTo(X(pts[0][0]), H); pts.forEach(q => p.lineTo(X(q[0]), Y(q[1]))); p.lineTo(X(pts[pts.length - 1][0]), H); p.fill();
+  p.strokeStyle = '#ff7043'; p.lineWidth = 5; p.beginPath();
+  for (const v of near) { p.moveTo(X(v.d), Y(v.s.ground - (v.s.kind === 'peak' ? 40 : 0) - drop(v.d))); p.lineTo(X(v.d), Y(heights(v.s).top - drop(v.d))); }
+  p.stroke();
+  p.fillStyle = '#fff'; p.beginPath(); p.arc(X(0) + 5, Y(s.h), 7, 0, 7); p.fill();
+  p.restore();
+  p.fillStyle = '#f3efe4'; p.font = `${size}px Barlow, sans-serif`; p.textAlign = 'left'; p.fillText('F', X(0) + 16, Y(s.h) - 10);
+  for (const v of near) p.fillText(lastCfg.subjects.indexOf(v.s) + 1, X(v.d) + 8, Math.max(20, Y(heights(v.s).top - drop(v.d)) - 8));
+  p.fillStyle = '#b3c4c1'; p.textAlign = 'center';
+  const nice = [0.5, 1, 2, 5, 10, 20, 50].find(k => xMax / 1000 / k <= 9 * 22 / size) || 50;
+  for (let k = 0; k * 1000 <= xMax; k += nice) p.fillText(`${nf(k, nice < 1 ? 1 : 0)} km`, clamp(X(k * 1000), L0, W - 40), H - 14);
+  p.textAlign = 'right';
+  const stepH = [20, 50, 100, 200, 500, 1000].find(k => (hi - lo) / k <= 5 * 22 / size + 0.5) || 2000;
+  for (let h = Math.ceil(lo / stepH) * stepH; h < hi; h += stepH) p.fillText(`${h} m`, L0 - 8, Y(h) + 7);
+}
+
+$('scrub').addEventListener('input', update);
+['focal', 'sensor', 'orient'].forEach(id => $(id).addEventListener('input', () => { save(); update(); }));
+['names', 'paths'].forEach(id => $(id).addEventListener('change', update));
+$('houses').addEventListener('change', recalc);
+
+/* --- Remembered settings (camera only) and start-up ----------------- */
+function save() { try { localStorage.setItem('allinea', JSON.stringify(Object.fromEntries(['focal', 'sensor', 'orient', 'clutter'].map(k => [k, $(k).value])))); } catch { /* storage unavailable */ } }
+try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem('allinea')) || {})) $(k).value = v; } catch { /* first visit */ }
+$('chips').innerHTML = EXAMPLES.map(e => `<button type="button">${e}</button>`).join('');
+$('chips').addEventListener('click', e => { if (e.target.tagName === 'BUTTON' && !busy) { $('q').value = e.target.textContent; lastText = null; $('ask').requestSubmit(); } });
+/** Known photograph used as a check: Superga, Monviso and Moon, V. Minato, 15 December 2023, 18:52. */
+$('check').addEventListener('click', () => {
+  if (busy) return;
+  const get = name => ({ ...DEFAULTS, ...CATALOG.find(c => c.name === name) });
+  for (const [id, v] of Object.entries({ mode: 'date', body: 'Moon', event: 'set', start: '2023-12-15', days: 1, align: 'tip', tol: 1, illum: 0, light: '', focal: 500 })) $(id).value = v;
+  subjects = [get('Monviso'), get('Basilica di Superga')]; active = 0; placeCamera({ lat: 45.13923, lon: 7.86479 }); fillForm(); run();
+});
+/** Camera at the phone's position. Browsers allow this on https pages only. */
+if (window.isSecureContext && location.protocol !== 'file:' && navigator.geolocation) $('here').hidden = false;
+$('here').addEventListener('click', () => {
+  say('Cerco la tua posizione…');
+  navigator.geolocation.getCurrentPosition(q => {
+    placeCamera({ lat: q.coords.latitude, lon: q.coords.longitude }); map.setView([camera.lat, camera.lon], 15);
+    if ($('mode').value !== 'date') { $('mode').value = 'date'; sync(); }
+    run().then(() => say(`${$('msg').textContent} Posizione precisa entro circa ${Math.round(q.coords.accuracy)} m.`));
+  }, e => say(e.code === 1 ? 'Posizione negata: abilitala nelle impostazioni del browser per questo sito.' : 'Posizione non disponibile. Riprova all’aperto.'), { enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 });
+});
+// Keep the app and the terrain already seen available without a network.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { /* works online all the same */ });
+window.allinea = { terrain, get results() { return results; }, get shot() { return shot; }, get cfg() { return lastCfg; } };   // for debugging in the console
+clearSim(); $('ask').requestSubmit();
+}
+</script>
+</body>
+</html>
