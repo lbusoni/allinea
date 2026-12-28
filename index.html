@@ -31,6 +31,7 @@ header{padding:16px 20px;display:grid;gap:10px}
 #found{display:grid;gap:6px}#found:empty,#found2:empty{display:none!important}#found button,#found2 button{text-align:left}
 #subjects{display:grid;gap:6px}#subjects>div{display:flex;gap:6px}#subjects .pick{flex:1;text-align:left}#subjects .pick[aria-pressed=true]{border-color:var(--hot);background:#10282b}
 #sim{cursor:grab;touch-action:pan-y}#fov{color:var(--dim)}#views{display:grid;gap:4px}#views b{font-weight:600}
+#clock{align-items:end}#clock button{min-height:44px;padding:9px 12px}
 #blocked{background:var(--hot);color:#1d0d06;padding:12px 16px;border-radius:8px;font-size:18px}
 #msg{min-height:1.45em;color:var(--moon)}
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;padding:0 20px 28px}
@@ -129,6 +130,11 @@ dt{font-size:14px;color:var(--dim)}dd{margin:0;font-size:19px;font-weight:600;fo
   <section id="simbox">
     <h2 id="stitle">Inquadratura simulata</h2>
     <canvas id="sim" width="1200" height="800" aria-label="Simulazione dell'inquadratura"></canvas>
+    <div class="row" id="clock">
+      <label style="flex:1 1 210px">Data e ora dell'immagine<input id="moment" type="datetime-local" min="1900-01-01T00:00" max="2100-12-31T23:59"></label>
+      <button type="button" data-days="-1" title="Un giorno prima">− 1 giorno</button><button type="button" data-days="1" title="Un giorno dopo">+ 1 giorno</button>
+      <button type="button" id="nowbtn">Adesso</button><button type="button" id="backbtn" hidden>Torna all'allineamento</button>
+    </div>
     <label><span id="tlabel">Ora</span><input id="scrub" type="range" min="-1800" max="1800" step="10" value="0"></label>
     <div class="grid">
       <label>Focale reale (mm)<input id="focal" type="number" min="10" max="2000" value="600"></label>
@@ -870,6 +876,9 @@ async function addSubject(s) {
 /** Moving the camera finds the best instant of the selected day from there. */
 function moveCamera(ll) {
   placeCamera({ lat: ll.lat, lon: ll.lng });
+  if (shot?.manual && lastCfg.body !== 'None') {          // a date chosen by hand stays when the camera moves
+    show({ ...evaluate({ ...lastCfg, align: shot.align }, terrain, camera, shot.t), manual: true, found: shot.found }, false); return;
+  }
   if ($('mode').value === 'date' || !current || !lastCfg) { recalc(); return; }
   if (lastCfg.body === 'None') { show(evaluate(lastCfg, terrain, camera, lastCfg.when), false); return; }
   const best = bestFrom(lastCfg, terrain, camera, current.event);
@@ -1219,7 +1228,7 @@ $('recenter').addEventListener('click', () => { if (shot) { recenter(); update()
 
 const skyName = alt => alt > 6 ? 'giorno' : alt > 0 ? 'sole basso' : alt > -6 ? 'crepuscolo civile' : alt > -12 ? 'crepuscolo nautico' : 'notte';
 const shotTitle = () => lastCfg.other ? `${lastCfg.other.name} dietro ${lastCfg.subject.name}` : lastCfg.subjects.map(q => q.name).join(', ')
-  + (lastCfg.body === 'None' ? '' : `, ${lastCfg.body === 'Sun' ? 'sole' : 'luna'} ${current?.event?.type === 'rise' ? 'al sorgere' : 'al tramonto'}`);
+  + (lastCfg.body === 'None' ? '' : shot?.manual ? `, ${lastCfg.body === 'Sun' ? 'sole' : 'luna'}` : `, ${lastCfg.body === 'Sun' ? 'sole' : 'luna'} ${current?.event?.type === 'rise' ? 'al sorgere' : 'al tramonto'}`);
 
 /** Re-evaluate at the slider time and refresh text and picture. */
 function update() {
@@ -1228,6 +1237,8 @@ function update() {
   s.views = lastCfg.subjects.map(q => viewSubject(lastCfg, terrain, s.p, s.h, q));
   $('tlabel').textContent = when(s.t, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   $('stitle').textContent = shotTitle();
+  if ($('moment').value !== isoMinute(s.t)) $('moment').value = isoMinute(s.t);
+  $('backbtn').hidden = !shot.manual || lastCfg.body === 'None';
   const fov = fieldOfView();
   $('fov').textContent = `Campo di vista ${nf(fov.w, 2)}° × ${nf(fov.h, 2)}°, diagonale ${nf(fov.diag, 2)}°.` + (dir ? '' : ` Al soggetto: ${Math.round(2 * s.d * Math.tan(fov.w / 2 * DEG))} × ${Math.round(2 * s.d * Math.tan(fov.h / 2 * DEG))} m.`);
   const facts = [['Fotocamera', `${s.p.lat.toFixed(5)}, ${s.p.lon.toFixed(5)}`], ['Quota terreno', s.ground === null ? 'ignota' : `${Math.round(s.ground)} m`], ['Punta verso', `${nf((view.az + 360) % 360)}°`]];
@@ -1260,14 +1271,16 @@ function update() {
     const seen = v.seen > 0.98 ? 'vista libera' : v.seen > 0.02 ? `visibile al ${Math.round(v.seen * 100)}%, ${coveredBy(v)}` : coveredBy(v);
     p.append(b, `${nf(v.d / 1000, v.d < 10000 ? 2 : 1)} km, azimut ${nf(v.az)}°${size}, cima a ${nf(v.ang.top, 2)}°, ${seen}.`); $('views').append(p);
   });
-  const w = [], main = +$('scrub').value === 0, box = extent(s), fit = Math.min(fov.f * Math.tan(fov.w / 2 * DEG) / Math.tan(Math.max(0.05, (box.r - box.l) * 0.55) * DEG), fov.f * Math.tan(fov.h / 2 * DEG) / Math.tan(Math.max(0.05, (box.t - box.b) * 0.55) * DEG));
+  const w = [], main = +$('scrub').value === 0 && !shot.manual, box = extent(s), fit = Math.min(fov.f * Math.tan(fov.w / 2 * DEG) / Math.tan(Math.max(0.05, (box.r - box.l) * 0.55) * DEG), fov.f * Math.tan(fov.h / 2 * DEG) / Math.tan(Math.max(0.05, (box.t - box.b) * 0.55) * DEG));
   if (lastCfg.other && current && Math.abs(current.best.lift - lastCfg.lift) > 0.2 && current === ordered()[0]) w.push(`Entro ${nf(lastCfg.dmax)} km nessun posto visibile dà ${nf(lastCfg.lift)}°: il più vicino al richiesto è ${nf(current.best.lift, 2)}°.`);
   if (s.ground === null) w.push('Quote del terreno non disponibili qui: altezze e colline sono ignorate.');
   if (lastCfg.subjects.length > 1 && (box.r - box.l > fov.w || box.t - box.b > fov.h)) w.push(box.r - box.l > 150 ? 'I soggetti sono in direzioni opposte: non entrano nella stessa foto.' : `Non entra tutto nell’inquadratura: serve una focale di ${Math.floor(fit)} mm o meno.`);
   if (s.ratio && lastCfg.mode === 'spot' && Math.abs(Math.log(s.ratio / lastCfg.ratio)) > 0.2) w.push(`Rapporto chiesto ${nf(lastCfg.ratio)}×, qui è ${nf(s.ratio)}×: in questo giorno è il compromesso con il punteggio più alto, in genere a causa di colline o edifici.`);
   if (s.body) {
-    if (s.seenBody < 0.1) w.push('L’astro è quasi o del tutto nascosto in questo istante.');
-    if (Math.max(s.front, s.back) > s.body.lower) w.push('Il bordo basso dell’astro è coperto dal terreno o dagli edifici.');
+    if (s.body.upper < 0) w.push(`${lastCfg.body === 'Sun' ? 'Il Sole' : 'La Luna'} è sotto l’orizzonte in questo istante.`);
+    else if (s.seenBody < 0.1) w.push('L’astro è quasi o del tutto nascosto in questo istante.');
+    if (shot.manual && s.body.upper >= 0 && s.sep > fov.w / 2) w.push(`${lastCfg.body === 'Sun' ? 'Il Sole' : 'La Luna'} è fuori dall’inquadratura, a ${nf(s.sep)}° dal punto scelto.`);
+    if (s.body.upper >= 0 && Math.max(s.front, s.back) > s.body.lower) w.push('Il bordo basso dell’astro è coperto dal terreno o dagli edifici.');
     if (s.contrast < 0.5) w.push('Il soggetto sta soprattutto contro le colline, non contro il cielo.');
     if (!dir && s.sep > 1.5 * s.body.r && main) w.push(`Da qui l’astro passa a ${nf(s.sep, 2)}° dal punto scelto.`);
     if (lastCfg.body === 'Moon' && (s.phase < 0.12 || s.sun.alt > 6)) w.push(s.sun.alt > 6 ? 'Luna in pieno giorno: poco contrasto.' : 'Falce molto sottile: difficile da vedere bassa sull’orizzonte.');
@@ -1667,6 +1680,27 @@ function drawProfile(s) {
 }
 
 $('scrub').addEventListener('input', update);
+
+/* --- Any date and time, past or future ------------------------------ */
+const isoMinute = t => { const d = new Date(t); return `${isoDay(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+/** Show the same place at instant t, whatever Sun and Moon are doing then. */
+function goTo(t) {
+  if (!shot || !(t > Date.UTC(1900, 0, 1) && t < Date.UTC(2101, 0, 1))) return;
+  const back = shot.found || shot;                       // the alignment found by the search, to return to
+  shot = { ...evaluate({ ...lastCfg, align: shot.align }, terrain, shot.p, t), manual: true, found: back };
+  if (lastCfg.body === 'None') { lastCfg.when = t; $('start').value = isoMinute(t).slice(0, 10); $('hour').value = isoMinute(t).slice(11); }
+  $('scrub').value = 0; update();
+}
+let typing = 0;
+$('moment').addEventListener('change', () => {           // browsers fire this at every digit of the year: wait for a pause
+  clearTimeout(typing); typing = setTimeout(() => { const t = new Date($('moment').value).getTime(); if (Number.isFinite(t)) goTo(t); }, 700);
+});
+$('nowbtn').addEventListener('click', () => goTo(Date.now()));
+document.querySelectorAll('#clock [data-days]').forEach(b => b.addEventListener('click', () => {
+  if (!now) return;
+  const d = new Date(now.t); d.setDate(d.getDate() + +b.dataset.days); goTo(d.getTime());        // same clock time, also across daylight saving
+}));
+$('backbtn').addEventListener('click', () => { if (shot?.found) { const found = shot.found; placeCamera(found.p); show(found, false); } });
 ['focal', 'sensor', 'orient'].forEach(id => $(id).addEventListener('input', () => { save(); update(); }));
 ['names', 'paths'].forEach(id => $(id).addEventListener('change', update));
 $('houses').addEventListener('change', recalc);
