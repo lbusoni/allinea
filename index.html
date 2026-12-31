@@ -1438,16 +1438,17 @@ function saveKml() {
 /** Offer the shot as an iCalendar file, which every calendar program imports. */
 function saveEvent() {
   if (!now) return;
+  const link = stateLink();                              // reopens this very frame
   const s = now, utc = t => new Date(t).toISOString().replace(/[-:]|\.\d{3}/g, ''), c = `${s.p.lat.toFixed(5)}, ${s.p.lon.toFixed(5)}`, fov = fieldOfView();
   const map = `https://www.openstreetmap.org/?mlat=${s.p.lat.toFixed(5)}&mlon=${s.p.lon.toFixed(5)}#map=17/${s.p.lat.toFixed(5)}/${s.p.lon.toFixed(5)}`;
   const text = [`Scatto alle ${when(s.t, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`, `Fotocamera: ${c}, quota ${Math.round(s.h - EYE)} m`, `Punta verso ${nf((view.az + 360) % 360)}°`,
     `Focale ${fov.f} mm, campo ${nf(fov.w, 2)}° × ${nf(fov.h, 2)}°`, ...(s.body ? [`${lastCfg.body === 'Sun' ? 'Sole' : 'Luna'}: azimut ${nf(s.body.az)}°, altezza ${nf(s.body.alt)}°`] : []),
-    ...[...$('views').children].map(p => p.textContent), $('warn').textContent, map].filter(Boolean).join('\n');
+    ...[...$('views').children].map(p => p.textContent), $('warn').textContent, `Mappa: ${map}`, `Riapri in Allinea: ${link}`].filter(Boolean).join('\n');
   const esc = v => v.replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
   // Lines longer than 75 bytes must be folded; accented letters count as two or more.
   const fold = line => { let out = '', n = 0; for (const ch of line) { const k = new TextEncoder().encode(ch).length; if (n + k > 73) { out += '\r\n '; n = 1; } out += ch; n += k; } return out; };
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Allinea//IT', 'BEGIN:VEVENT', `UID:${s.t.toFixed(0)}-${s.p.lat.toFixed(5)}-${s.p.lon.toFixed(5)}@allinea`, `DTSTAMP:${utc(Date.now())}`,
-    `DTSTART:${utc(s.t)}`, `DTEND:${utc(s.t + 30 * MIN)}`, `SUMMARY:${esc('Foto: ' + shotTitle())}`, `LOCATION:${esc(c)}`, `GEO:${s.p.lat.toFixed(5)};${s.p.lon.toFixed(5)}`, `DESCRIPTION:${esc(text)}`,
+    `DTSTART:${utc(s.t)}`, `DTEND:${utc(s.t + 30 * MIN)}`, `SUMMARY:${esc('Foto: ' + shotTitle())}`, `LOCATION:${esc(c)}`, `GEO:${s.p.lat.toFixed(5)};${s.p.lon.toFixed(5)}`, `DESCRIPTION:${esc(text)}`, `URL:${link}`,
     'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Foto', 'TRIGGER:-PT1H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
   download(ics, 'text/calendar', `foto-${isoDay(new Date(s.t))}.ics`);
 }
